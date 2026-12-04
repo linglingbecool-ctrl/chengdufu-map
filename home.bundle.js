@@ -2249,9 +2249,7 @@ function updateArchiveMetrics() {
     "[data-archive-map-count]": 1,
     "[data-archive-source-count]": KNOWLEDGE_CORPUS_METRICS.sources,
     "[data-archive-fragment-count]": KNOWLEDGE_CORPUS_METRICS.fragments,
-    // Count the six core guides and the approved 19-place guide from their source records.
-    "[data-archive-profile-count]": allPoints.filter(point => point.extended?.trim() &&
-      (point.detailLevel === "core" || point.source?.includes("《【舆上·成都】19处待考点历史导读》"))).length,
+    "[data-archive-profile-count]": allPoints.filter(pointGuideText).length,
     "[data-archive-point-count]": allPoints.length
   };
 
@@ -4879,6 +4877,10 @@ function renderCollapsiblePointIntro(text) {
   return `${renderParagraphs(lead)}${rest ? `<details class="detail-facts official-intro-more"><summary><span class="intro-expand">•• 展开全文</span><span class="intro-collapse">收起全文</span></summary>${renderParagraphs(rest)}</details>` : ""}`;
 }
 
+function pointGuideText(point) {
+  return point.extended?.trim() || point.quick?.trim() || "";
+}
+
 function renderDetail(point, shouldScroll = false) {
   if (!detailEl) return;
   const knowledge = CORE_POINT_KNOWLEDGE[point.id];
@@ -4889,7 +4891,7 @@ function renderDetail(point, shouldScroll = false) {
     <label class="detail-point-select">切换点位<select id="detailPointSelect" aria-label="选择点位查看介绍">${pointSelectOptions()}</select></label>
     <details class="detail-facts"><summary>地点信息</summary>${meta}</details>${timeline}
     ${renderPointMedia(point)}
-    <section class="official-intro"><h4>历史导读</h4>${renderCollapsiblePointIntro(point.extended || point.quick || "基础历史资料正在整理中，欢迎留下与此地有关的真实记忆。")}</section>
+    <section class="official-intro"><h4>历史导读</h4>${renderCollapsiblePointIntro(pointGuideText(point) || "基础历史资料正在整理中，欢迎留下与此地有关的真实记忆。")}</section>
     <button type="button" class="memory-btn" data-memory-button>留下我的城市记忆</button>
     ${renderMemorySection(point)}
   </article>`;
