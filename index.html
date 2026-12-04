@@ -30,7 +30,7 @@
 
     <!-- Built with scripts/build-home-assets.cjs; CloudBase loads asynchronously. -->
     <link rel="stylesheet" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/home.bundle.css?v=ddaf2ffe4700" />
-    <script defer fetchpriority="high" src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/home.bundle.js?v=ecc1e26b30a5"></script>
+    <script defer fetchpriority="high" src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/home.bundle.js?v=97b02885411e"></script>
 
     <link rel="preload" as="fetch" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/points.json?v=20261028-history-paragraphs" crossorigin />
     <link rel="preload" as="font" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/media/fonts/chengdu-map-kai.woff" type="font/woff" crossorigin />
@@ -801,7 +801,7 @@
               </dt>
 
               <dd>
-                四川大学图书馆馆藏图像资料、地方志及相关研究成果、古今影像与实地观察记录。
+                四川大学图书馆馆藏图像资料、地方志及相关研究成果、古今影像与实地观察记录。问图知识库已收录王笛《消失的古城》（增订本，人民文学出版社，2024年）的187条文字识别片段，尚待对照原书核验。
               </dd>
             </div>
 
@@ -828,18 +828,19 @@
 
           <dl class="archive-metrics__grid">
             <div><dt data-archive-map-count>1</dt><dd>馆藏古图</dd></div>
-            <div><dt data-archive-source-count>6</dt><dd>文献及研究成果</dd></div>
-            <div><dt data-archive-fragment-count>2237</dt><dd>知识片段（25条已核）</dd></div>
+            <div><dt data-archive-source-count>7</dt><dd>文献及研究成果</dd></div>
+            <div><dt data-archive-fragment-count>2424</dt><dd>知识片段</dd></div>
             <div><dt data-archive-profile-count>29</dt><dd>历史导读</dd></div>
             <div><dt data-archive-point-count>29</dt><dd>地图点位</dd></div>
             <div class="is-live"><dt data-archive-public-memory-count>—</dt><dd>已公开城市记忆</dd></div>
           </dl>
 
+          <p>其中21条文献片段已核验，2399条文字识别片段待核，另有4条项目记录。</p>
           <div class="archive-evidence-grades">
             <span>证据等级（C含OCR待核）</span>
             <b>A · <span data-archive-grade="A">20</span></b>
             <b>B · <span data-archive-grade="B">3</span></b>
-            <b>C · <span data-archive-grade="C">2214</span></b>
+            <b>C · <span data-archive-grade="C">2401</span></b>
           </div>
         </section>
       </section>
@@ -925,9 +926,9 @@
 
         <ol class="ai-workflow-chain" aria-label="馆藏证据问答处理流程">
           <li><span>01</span><strong>馆藏原书</strong><small>公版看原页，在版权文献仅作引用</small></li>
-          <li><span>02</span><strong>文献分片</strong><small>2237条知识片段，其中25条已核</small></li>
+          <li><span>02</span><strong>文献分片</strong><small><span data-archive-fragment-count>2424</span>条知识片段，其中21条文献片段已核验</small></li>
           <li><span>03</span><strong>点位匹配</strong><small>关联六个核心点位</small></li>
-          <li><span>04</span><strong>轻量检索</strong><small>从2237条证据中排序相关片段</small></li>
+          <li><span>04</span><strong>轻量检索</strong><small>按与问题的相关程度排列检索到的片段</small></li>
           <li><span>05</span><strong>模型组织</strong><small>GLM-4.7-Flash 经云函数安全中转</small></li>
           <li><span>06</span><strong>证据分级</strong><small>A / B / C 与核验状态</small></li>
           <li><span>07</span><strong>限制回答</strong><small>证据不足时明确拒绝定论</small></li>

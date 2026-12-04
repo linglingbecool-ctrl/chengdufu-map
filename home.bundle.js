@@ -1249,9 +1249,9 @@ const STATIC_ASSET_BASE = new URL("./", document.currentScript?.src || location.
 
 // 与 CloudBase source_fragments 完成哈希去重后的实数同步。
 const KNOWLEDGE_CORPUS_METRICS = Object.freeze({
-  sources: 6,
-  fragments: 2237,
-  grades: Object.freeze({ A: 20, B: 3, C: 2214 })
+  sources: 7,
+  fragments: 2424,
+  grades: Object.freeze({ A: 20, B: 3, C: 2401 })
 });
 
 const CLOUDBASE_ENV_ID =
