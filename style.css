@@ -7484,7 +7484,23 @@ body.scene-overlay-open {
 #contributionDraftStatus{font-size:.72rem;color:#817869;line-height:1.6;margin:4px 0 16px}
 .memory-step-progress{color:#a4553f;font-size:.74rem;letter-spacing:.08em;border-top:1px solid #ddd4c0;padding-top:14px}
 .memory-wizard-step{min-height:200px}.memory-wizard-step h3{font-size:1.15rem;margin:14px 0 20px;outline:none}
-.memory-wizard-step .contribution-consent{padding:15px 0;font-size:.9rem;line-height:1.8}
+#memoryConsents { min-width:0; margin:0 0 18px; padding:0; border:0; }
+#memoryConsents legend { padding:0; color:var(--ink); font-size:1.06rem; font-weight:700; }
+#memoryConsentHint { margin:4px 0 10px; color:#5f5044; font-size:.94rem; }
+#memoryConsents[data-attempted] #memoryConsentHint { color:#922e23; font-weight:700; }
+#memoryConsents .contribution-consent { gap:12px; min-height:48px; margin:8px 0; padding:12px; border:1px solid #ad9984; border-radius:8px; background:#fffcf6; font-size:1rem; line-height:1.55; }
+#memoryConsents .contribution-consent strong { display:block; margin-bottom:2px; color:var(--ink); }
+#memoryConsents input[type="checkbox"] { width:26px; height:26px; margin:0; accent-color:#355f50; }
+#memoryConsents label:has(input:checked) { border-color:#527362; background:#eef4eb; }
+#memoryConsents label:has(input[aria-invalid="true"]) { border-color:#a6402f; background:#fff4eb; }
+#memoryConsents input:focus-visible { outline:3px solid #744722; outline-offset:2px; }
+@media(max-width:700px) {
+  .contribution-modal--workshop [data-memory-step="1"]:not([hidden]) ~ .contribution-actions-row {
+    display:grid; grid-template-columns:1fr 1fr; gap:6px;
+    background:#faf3e6; padding-bottom:max(8px,env(safe-area-inset-bottom));
+  }
+  #contributionSubmit { grid-column:1 / -1; }
+}
 .memory-wizard-step .contribution-field{margin:14px 0}
 .memory-wizard-step input:not([type="checkbox"]),.memory-wizard-step select,.memory-wizard-step textarea{width:100%;max-width:100%;font:inherit;box-sizing:border-box;border:1px solid #cfc7b6;border-radius:6px;padding:10px;background:#fffdf8;color:var(--ink)}
 .memory-wizard-step input[type="checkbox"]{width:20px;height:20px;flex:none;margin-top:4px;accent-color:#466d5a}

@@ -7675,10 +7675,22 @@ function ensureContributionModal() {
             <label class="contribution-field"><span>联系方式（选填，不公开）</span><input id="contributionContact" maxlength="120" placeholder="手机号或邮箱"></label>
           </details>
         </section>
-        <section class="memory-wizard-step" data-memory-step="1" hidden><h3 tabindex="-1">确认这份记忆</h3><div id="memoryFinalPreview"></div><p id="memoryRewriteChoice" role="status"></p><p>保存后点亮个人地图，经馆员审核后公开。</p>
-          <label class="contribution-consent"><input id="consentToPublish" type="checkbox"><span>我已阅读并同意<a href="./copyright-20260908.html" target="_blank" rel="noopener">《版权与使用授权声明》</a>，同意本投稿经审核后公开展示，并按声明约定使用。</span></label>
-          <label class="contribution-consent"><input id="rightsConfirmed" type="checkbox"><span>我确认有权按声明授权使用所提交内容；涉及他人著作权、肖像、隐私或个人信息的，已取得依法所需的授权或同意。</span></label>
-</section>
+        <section class="memory-wizard-step" data-memory-step="1" hidden>
+          <h3 tabindex="-1">确认这份记忆</h3>
+          <fieldset id="memoryConsents">
+            <legend>投稿前，请勾选以下两项</legend>
+            <p id="memoryConsentHint" role="status"></p>
+            <label class="contribution-consent">
+              <input id="consentToPublish" type="checkbox" required aria-describedby="memoryConsentHint">
+              <span><strong>同意公开展示</strong>我已阅读并同意<a href="./copyright-20260908.html" target="_blank" rel="noopener">《版权与使用授权声明》</a>，同意本投稿经审核后公开展示，并按声明约定使用。</span>
+            </label>
+            <label class="contribution-consent">
+              <input id="rightsConfirmed" type="checkbox" required aria-describedby="memoryConsentHint">
+              <span><strong>确认内容授权</strong>我确认有权按声明授权使用所提交内容；涉及他人著作权、肖像、隐私或个人信息的，已取得依法所需的授权或同意。</span>
+            </label>
+          </fieldset>
+          <div id="memoryFinalPreview"></div><p id="memoryRewriteChoice" role="status"></p><p>保存后点亮个人地图，经馆员审核后公开。</p>
+        </section>
         <p id="contributionStatus" class="contribution-status" role="status" aria-live="polite"></p>
         <div class="contribution-actions-row">
           <button type="button" class="btn ghost" data-save-memory-draft>暂存并关闭</button>
@@ -7695,6 +7707,7 @@ function ensureContributionModal() {
       modal
     );
 
+  modal.querySelector("#memoryConsents").onchange = () => updateMemoryConsentPrompt(modal);
   modal.querySelector("#memoryNextStep").onclick = () => advanceMemoryStep();
   modal.querySelector("#memoryPreviousStep").onclick = () => showMemoryStep(contributionStep - 1);
   modal.querySelector("[data-save-memory-draft]").onclick = () => closeContributionModal();
@@ -7937,6 +7950,27 @@ function syncMemoryCover() {
   modal.querySelector("#memoryCoverOptions").hidden=hasPhotos;
   modal.querySelector("#memoryCoverPreview").innerHTML=content.trim() ? renderPostCover({originalContent:content},activeContributionPoint || {}) : "";
 }
+function updateMemoryConsentPrompt(modal, locateMissing = false) {
+  const group = modal.querySelector("#memoryConsents");
+  const boxes = Array.from(group.querySelectorAll('input[type="checkbox"]'));
+  const missing = boxes.filter(box => !box.checked);
+  if (locateMissing) group.dataset.attempted = "true";
+  if (!missing.length) delete group.dataset.attempted;
+  const attempted = group.dataset.attempted === "true";
+  for (const box of boxes) {
+    if (attempted && !box.checked) box.setAttribute("aria-invalid", "true");
+    else box.removeAttribute("aria-invalid");
+  }
+  const hint = modal.querySelector("#memoryConsentHint");
+  const remaining = missing.map(box => "「" + box.labels[0].querySelector("strong").textContent + "」").join("和");
+  hint.textContent = !missing.length ? "两项均已勾选，可以投稿。" : attempted ? "请勾选" + remaining + "。" : "点选整行即可勾选。";
+  modal.querySelector("#contributionSubmit").textContent = missing.length ? "去勾选（还差" + missing.length + "项）" : "确认投稿并点亮";
+  if (locateMissing && missing.length) {
+    missing[0].focus({preventScroll: true});
+    missing[0].labels[0].scrollIntoView({block: "center", behavior: "instant"});
+  }
+}
+
 function showMemoryStep(step) {
   contributionStep=Math.max(0,Math.min(1,step));
   const modal=document.querySelector("#contributionModal");
@@ -7948,11 +7982,15 @@ function showMemoryStep(step) {
   modal.querySelector("#contributionStepProgress").textContent=`${contributionStep + 1} / 2 · ${["编辑记忆","确认发布"][contributionStep]}`;
   modal.querySelector("#contributionStatus").textContent="";
   if(contributionStep===1) {
+    delete modal.querySelector("#memoryConsents").dataset.attempted;
+    updateMemoryConsentPrompt(modal);
     const content=currentRewriteAccepted ? currentRewriteDraft : modal.querySelector("#contributionContent").value;
     modal.querySelector("#memoryFinalPreview").innerHTML=`<strong>${escapeHtml(pointPickerName(activeContributionPoint || {}))}</strong>${!selectedContributionFiles.length ? renderPostCover({originalContent:content},activeContributionPoint || {}) : ""}<p>${escapeHtml(content || "本次以照片记录记忆。")}</p>${selectedContributionFiles.length ? `<small>${selectedContributionFiles.length} 张照片</small>` : ""}`;
   }
-  modal.querySelector(`[data-memory-step="${contributionStep}"] h3`).focus();
-  modal.querySelector(".contribution-modal__dialog").scrollTop=0;
+  const heading = modal.querySelector(`[data-memory-step="${contributionStep}"] h3`);
+  heading.focus({preventScroll:true});
+  if (contributionStep === 1) heading.scrollIntoView({block:"start", behavior:"instant"});
+  else modal.querySelector(".contribution-modal__dialog").scrollTop=0;
 }
 function validateContributionContent(modal) {
   const input = modal.querySelector("#contributionContent");
@@ -8351,33 +8389,8 @@ async function handleContributionSubmit(
 
   if (!validateContributionContent(document.querySelector("#contributionModal"))) return;
 
-  if (
-    !consentToPublish
-  ) {
-    statusElement.textContent =
-      "请阅读并同意《版权与使用授权声明》，确认投稿经审核后公开展示，并按声明约定使用。";
-
-    statusElement
-      .classList
-      .add(
-        "is-error"
-      );
-
-    return;
-  }
-
-  if (
-    !rightsConfirmed
-  ) {
-    statusElement.textContent =
-      "请确认有权按声明授权使用所提交内容，并已取得依法所需的授权或同意。";
-
-    statusElement
-      .classList
-      .add(
-        "is-error"
-      );
-
+  if (!consentToPublish || !rightsConfirmed) {
+    updateMemoryConsentPrompt(document.querySelector("#contributionModal"), true);
     return;
   }
 
