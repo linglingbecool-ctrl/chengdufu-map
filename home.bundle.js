@@ -8786,6 +8786,7 @@ async function init() {
 
   bindMyMemoryButtons();
   bindPointPicker();
+  const heroContribute = document.querySelector("#contributeMemoryHeroButton");
   document.querySelector("#publicMemoryHeroButton").addEventListener("click", event => openPublicMemoryPanel(null, event.currentTarget));
   document.querySelector("#publicMemoryButton").addEventListener("click", event => openPublicMemoryPanel(null, event.currentTarget));
 
@@ -8793,6 +8794,10 @@ async function init() {
     allPoints =
       await loadPoints();
 
+    if (heroContribute) {
+      heroContribute.onclick = () => openContributionModal(null);
+      heroContribute.disabled = false;
+    }
     updateArchiveMetrics();
 
     /*
@@ -8845,6 +8850,11 @@ async function init() {
   }
 
   catch (error) {
+    if (heroContribute && heroContribute.disabled) {
+      heroContribute.textContent = "重新加载投稿地点";
+      heroContribute.onclick = () => location.reload();
+      heroContribute.disabled = false;
+    }
     detailEl.innerHTML = `
       <p
         class="empty-state"

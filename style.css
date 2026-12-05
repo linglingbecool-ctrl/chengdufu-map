@@ -4393,7 +4393,6 @@ body.scene-overlay-open {
 }
 
 .nav-scene-button,
-.hero-info-button,
 .map-exit-button {
   padding: 0;
   border: 0;
@@ -4499,7 +4498,8 @@ body.scene-overlay-open {
 }
 
 .site-hero .hero-actions {
-  justify-content: center;
+  flex-flow: column nowrap;
+  align-items: center;
 }
 
 .site-hero .btn.primary {
@@ -4511,11 +4511,15 @@ body.scene-overlay-open {
   backdrop-filter: blur(12px);
 }
 
-.hero-info-button {
-  margin-top: 22px;
-  color: rgba(255, 250, 240, .72);
-  font-size: .76rem;
-  letter-spacing: .1em;
+.site-hero .btn.hero-contribute {
+  background: #f5e6c7;
+  color: #392b20;
+}
+.site-hero .btn.hero-contribute:enabled:hover {
+  background: #fff6e3;
+}
+.site-hero .hero-actions .btn:focus-visible {
+  outline-color: #fff6e3;
 }
 
 .map-scene-head {
