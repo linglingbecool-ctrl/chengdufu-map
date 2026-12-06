@@ -622,36 +622,67 @@ function createReviewCard(item) {
     fragment.querySelector(".review-actions").remove();
     fragment.querySelector(".human-review__help").textContent = "本条投稿已完成终审，原始材料和审核结果保留在此处供查阅。";
   } else {
-    fragment.querySelectorAll("[data-decision]").forEach(button => {
-      button.addEventListener("click", () => handleReviewAction(card, item, button.dataset.decision));
-    });
+    bindReviewActions(card, item);
   }
 
   return fragment;
 }
 
-async function handleReviewAction(card, item, decision) {
-  const decisionLabel = {
-    approved: "批准公开",
-    needs_review: "继续核验",
-    rejected: "不予公开"
-  }[decision];
+function bindReviewActions(card, item) {
+  const actions = card.querySelector(".review-actions");
+  const status = card.querySelector(".card-status");
+  const confirmation = document.createElement("div");
+  confirmation.className = "review-actions";
+  confirmation.hidden = true;
+  confirmation.setAttribute("role", "group");
+  confirmation.setAttribute("aria-label", "确认审核决定");
+  confirmation.innerHTML = `
+    <button type="button" class="btn ghost" data-review-cancel>取消</button>
+    <button type="button" class="btn primary" data-review-confirm></button>`;
+  status.after(confirmation);
+  const cancel = confirmation.querySelector("[data-review-cancel]");
+  const confirm = confirmation.querySelector("[data-review-confirm]");
+  let pendingButton = null;
 
-  if (!decisionLabel) return;
+  actions.querySelectorAll("[data-decision]").forEach(button => {
+    button.addEventListener("click", () => {
+      if (button.dataset.decision === "needs_review") {
+        void handleReviewAction(card, item, button);
+        return;
+      }
+      pendingButton = button;
+      actions.hidden = true;
+      status.classList.remove("error");
+      status.textContent = `请确认是否对“${item.pointName || "未知点位"}”这条投稿执行“${button.textContent}”。`;
+      confirm.textContent = `确认${button.textContent}`;
+      confirmation.hidden = false;
+      cancel.focus();
+    });
+  });
+  cancel.addEventListener("click", () => {
+    confirmation.hidden = true;
+    actions.hidden = false;
+    status.textContent = "已取消本次操作。";
+    pendingButton?.focus();
+    pendingButton = null;
+  });
+  confirm.addEventListener("click", () => {
+    const button = pendingButton;
+    if (!button) return;
+    pendingButton = null;
+    confirmation.hidden = true;
+    actions.hidden = false;
+    void handleReviewAction(card, item, button);
+  });
+}
 
+async function handleReviewAction(card, item, button) {
+  const decision = button.dataset.decision;
+  const decisionLabel = button.textContent;
   const note = card
     .querySelector(".review-note textarea")
     .value
     .trim();
-
-  if (
-    (decision === "approved" || decision === "rejected") &&
-    !window.confirm(
-      `确认对“${item.pointName}”这条投稿执行：${decisionLabel}？`
-    )
-  ) {
-    return;
-  }
 
   const buttons = Array.from(
     card.querySelectorAll("[data-decision]")

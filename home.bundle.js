@@ -10,6 +10,8 @@
 window.TUHUI_CONFIG = Object.freeze({
   envId: "chengdufu-map-d4g459au02132689e",
   region: "ap-shanghai",
+  // Enable after an approved SMS sender replaces the retired CloudBase default.
+  smsLoginAvailable: false,
   agentId: "agt-tuhuimap-4g1zd8ch9d402fd1",
   publishableKey: "eyJhbGciOiJSUzI1NiIsImtpZCI6IjlkMWRjMzFlLWI0ZDAtNDQ4Yi1hNzZmLWIwY2M2M2Q4MTQ5OCJ9.eyJpc3MiOiJodHRwczovL2NoZW5nZHVmdS1tYXAtZDRnNDU5YXUwMjEzMjY4OWUuYXAtc2hhbmdoYWkudGNiLWFwaS50ZW5jZW50Y2xvdWRhcGkuY29tIiwic3ViIjoiYW5vbiIsImF1ZCI6ImNoZW5nZHVmdS1tYXAtZDRnNDU5YXUwMjEzMjY4OWUiLCJleHAiOjQwOTAwOTg1MDYsImlhdCI6MTc4NjQxNTMwNiwibm9uY2UiOiJGd2hqem9RM1M2eUJEdmZ1eXJ1cVRnIiwiYXRfaGFzaCI6IkZ3aGp6b1EzUzZ5QkR2ZnV5cnVxVGciLCJuYW1lIjoiQW5vbnltb3VzIiwic2NvcGUiOiJhbm9ueW1vdXMiLCJwcm9qZWN0X2lkIjoiY2hlbmdkdWZ1LW1hcC1kNGc0NTlhdTAyMTMyNjg5ZSIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJ1c2VyX3R5cGUiOiIiLCJjbGllbnRfdHlwZSI6ImNsaWVudF91c2VyIiwiaXNfc3lzdGVtX2FkbWluIjpmYWxzZX0.VeOVRse4BNSZ2QIPvvbtW8N0qQJZmHObqFC0mP-4FvlE0E4cv-JKVsrzCSVf0ktleqrdVE8LlCotJ3rTNqfSKPU68GKYKQkry1_cMgZjM-5IHyUvGoa9QK18gszlbblvj2TS2aP4vQ3co52WtyBvHTFLesnm1UUiM6m1A8mLGdv1bd_GAILDsRh9bmvrh-k5yJKWL6a48yrg6RWIxe8-rYtjqQmO1MoyVP9v3sdcbHSGCI12gpjh_cAVmFq8Ih2wxN2pyj7KqppLTgbJp1D0D23h3jeLrhINmmuPJCwT6JVPAC7HxKdNVj90HCIZADx4m2EQzW_Cb3bnQRxgWwMrtA"
 });
@@ -445,14 +447,24 @@ window.TUHUI_CONFIG = Object.freeze({
   let user = null, dialog, returnFocus, verifier = null, sending = false, verifying = false, resendAt = 0;
   const app = () => window.tuhuiCloudApp;
   const signedIn = () => Boolean(user?.phone);
+  const smsAvailable = () => window.TUHUI_CONFIG?.smsLoginAvailable !== false;
+  const smsPaused = "短信登录暂时停用";
   const readProof = () => {
     try { return JSON.parse(localStorage.getItem(PROOF_KEY) || "null"); } catch { return null; }
   };
   const mask = phone => String(phone || "").replace(/[^0-9]/g, "").slice(-11).replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2");
-  const markup = () => `<div class="memory-account-note" data-account-note>
+  function accountHint() {
+    if (!signedIn()) return smsAvailable() ? "可以直接投稿。需要在其他设备查看自己的投稿时，可在这里绑定手机号。" : "你仍可在当前浏览器投稿，在“我的记忆”查看自己的投稿。";
+    if (readProof()) return "旧记忆尚待关联，请点击重试，无需重新投稿。";
+    return smsAvailable() ? "其他设备使用同一手机号登录，即可查看账号中的记忆。" : "可以继续查看账号中的记忆。退出后暂时无法通过短信重新登录。";
+  }
+  const markup = () => {
+    if (!smsAvailable() && !signedIn()) return `<div class="memory-account-note" data-account-note><div><strong>${smsPaused}</strong><p>${accountHint()}</p></div></div>`;
+    return `<div class="memory-account-note" data-account-note>
     <div><strong>${signedIn() ? `已登录 · ${mask(user.phone)}` : "让电脑和手机记住同一个你"}</strong>
-    <p>${readProof() && signedIn() ? "旧记忆尚待关联，请点击重试；无需重新投稿。" : signedIn() ? "其他设备使用同一手机号登录，即可查看账号中的记忆。" : "建议用手机号验证码绑定账号。在原投稿浏览器完成绑定，可关联这里的旧记忆。"}</p></div>
+    <p>${accountHint()}</p></div>
     <button type="button" class="btn ghost" data-account-open>${signedIn() ? "账号与旧记忆" : "绑定／登录"}</button></div>`;
+  };
   window.tuhuiAccount = { markup };
   function refreshNotes() {
     document.querySelectorAll("[data-account-note]").forEach(el => { el.outerHTML = markup(); });
@@ -487,8 +499,8 @@ window.TUHUI_CONFIG = Object.freeze({
     dialog.className = "memory-account-dialog";
     dialog.setAttribute("aria-labelledby", "accountTitle");
     dialog.innerHTML = `<button type="button" class="memory-account-close" aria-label="关闭账号窗口" data-account-close>×</button>
-      <p class="detail-kicker">MY CITY MEMORY</p><h2 id="accountTitle">用手机号找回你的记忆</h2>
-      <p class="memory-account-intro">请在原来投稿的电脑或手机浏览器中操作。验证后，这里的旧投稿会关联到账号；两端都投稿过，就在两端分别操作一次。无需再次投稿。</p>
+      <p class="detail-kicker">MY CITY MEMORY</p><h2 id="accountTitle">${smsAvailable() ? "用手机号找回你的记忆" : "账号与旧记忆"}</h2>
+      <p class="memory-account-intro" ${smsAvailable() ? "" : "hidden"}>请在原来投稿的电脑或手机浏览器中操作。验证后，这里的旧投稿会关联到账号；两端都投稿过，就在两端分别操作一次。无需再次投稿。</p>
       <form data-account-form>
         <label>中国大陆手机号<input name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="11" pattern="1[3-9][0-9]{9}" required placeholder="请输入 11 位手机号"></label>
         <button type="button" class="memory-account-change" data-account-change hidden>更换手机号</button>
@@ -529,7 +541,7 @@ window.TUHUI_CONFIG = Object.freeze({
   }
   function showMode() {
     const logged = signedIn();
-    dialog.querySelector("[data-account-form]").hidden = logged;
+    dialog.querySelector("[data-account-form]").hidden = logged || !smsAvailable();
     dialog.querySelector("[data-account-manage]").hidden = !logged;
     dialog.querySelector("[data-account-current]").textContent = logged ? `当前账号：${mask(user.phone)}` : "";
     dialog.querySelector("[data-account-retry]").hidden = !readProof();
@@ -538,30 +550,38 @@ window.TUHUI_CONFIG = Object.freeze({
   async function open(trigger) {
     if (document.querySelector("#contributionSubmit")?.textContent.includes("正在提交")) return;
     ensureDialog();
+    showMode();
     returnFocus = trigger;
     if (!dialog.open) dialog.showModal();
     status("正在核对登录状态…");
     try {
       if (!app()?.auth?.getUser) throw new Error("账号服务尚未连接，请稍后重试。");
       await refreshUser(); showMode();
-      status(signedIn() ? readProof() ? "已登录，旧记忆尚待关联。请点击重试，不需要再投稿。" : "已关联的记忆可在“我的记忆”查看。" : "");
+      status(signedIn() || !smsAvailable() ? accountHint() : "");
     } catch { status("账号服务暂时无法连接，请稍后重试。"); }
   }
-  function failure(error) {
+  function failure(error, stage) {
     const message = String(error?.message || "");
-    if (/quota|balance|resource|limit exceeded|欠费|额度|资源包/i.test(message)) return "短信额度不足或发送达到限制，请稍后重试或联系馆员。旧投稿仍保留。";
-    if (/invalid.*(code|token)|验证码|verification.*(invalid|expired)/i.test(message)) return "验证码不正确或已过期，请核对后重试。";
-    if (/too.*(many|frequent)|rate|频繁/i.test(message)) return "验证码发送较频繁，请稍后再试。";
-    if (error?.code && ["CURATOR_ACCOUNT", "NOT_ANONYMOUS", "PHONE_REQUIRED", "PHONE_MISMATCH", "PROOF_MISMATCH", "PROOF_EXPIRED", "PROOF_NOT_FOUND"].includes(error.code)) return message;
+    if (["CURATOR_ACCOUNT", "NOT_ANONYMOUS", "PHONE_REQUIRED", "PHONE_MISMATCH", "PROOF_MISMATCH", "PROOF_EXPIRED", "PROOF_NOT_FOUND", "NOT_LOGIN"].includes(error?.code)) return message;
+    if (stage === "prepare") return "未能保存本浏览器的旧记忆关联凭据，尚未请求短信。请在原投稿浏览器中重试。";
+    if (stage === "send") {
+      if (error?.category === "PROVIDER_NOT_ENABLED" || /sms sender does not config|短信.*(未配置|未开通|未启用)|login_type_disabled/i.test(message)) return "网站的短信登录服务尚未开通或配置完成，请联系馆员。关闭此窗口即可继续投稿。";
+      if (error?.category === "RATE_LIMITED" || /too.*(many|frequent)|rate.?limit|频繁/i.test(message)) return "短信发送过于频繁，请稍后再试。";
+      if (/quota|balance|欠费|额度|资源包/i.test(message)) return "网站短信额度不足，请联系馆员。关闭此窗口即可继续投稿。";
+      return "短信发送请求未能确认。请稍后重试，或关闭此窗口继续投稿。";
+    }
+    if (stage === "verify" && (["VERIFICATION_FAILED", "INVALID_CREDENTIALS"].includes(error?.category) || /invalid.*(code|token)|验证码|verification.*(invalid|expired)/i.test(message))) return "验证码不正确或已过期，请核对后重试。";
     return "暂未完成，请稍后重试。旧投稿仍保留，不需要再投稿。";
   }
   async function sendCode() {
+    if (!smsAvailable()) { status(smsPaused); return; }
     if (sending || verifying || Date.now() < resendAt) return;
     const phoneInput = dialog.querySelector('[name="phone"]');
     phoneInput.value = phoneInput.value.trim();
     if (!phoneInput.reportValidity()) return;
     const phone = phoneInput.value;
-    sending = true; verifier = null;
+    let stage = "prepare";
+    sending = true;
     dialog.querySelector("[data-account-send]").disabled = true;
     dialog.querySelector("[data-account-submit]").disabled = true;
     phoneInput.readOnly = true;
@@ -581,16 +601,22 @@ window.TUHUI_CONFIG = Object.freeze({
         if (error.code !== "ALREADY_LINKED") throw error;
         localStorage.removeItem(PROOF_KEY);
       }
+      stage = "send";
+      status("正在请求短信验证码…");
       const result = await app().auth.signInWithOtp({ phone });
       if (result.error) throw result.error;
       if (typeof result.data?.verifyOtp !== "function") throw new Error("验证码服务未返回验证入口。");
       verifier = result.data.verifyOtp;
       dialog.querySelector("[data-account-change]").hidden = false;
       resendAt = Date.now() + 60000;
-      status("验证码已发送。请输入验证码完成登录和旧记忆关联。");
+      status(`已为 ${mask(phone)} 请求短信。请查看手机短信和拦截记录，60 秒后可重发。`);
       dialog.querySelector("[data-account-submit]").disabled = false;
       dialog.querySelector('[name="code"]').focus();
-    } catch (error) { phoneInput.readOnly = false; status(failure(error)); }
+    } catch (error) {
+      phoneInput.readOnly = Boolean(verifier);
+      dialog.querySelector("[data-account-submit]").disabled = !verifier;
+      status(failure(error, stage));
+    }
     finally { sending = false; }
   }
   async function verifyCode(event) {
@@ -606,7 +632,7 @@ window.TUHUI_CONFIG = Object.freeze({
       await refreshUser();
       await redeem();
       status("登录成功，旧记忆已关联。另一台设备使用同一手机号登录即可查看。重复投稿仍然保留。");
-    } catch (error) { status(signedIn() ? "登录成功，旧记忆尚未关联完成。请点击“重试关联旧记忆”，无需再次投稿。" : failure(error)); }
+    } catch (error) { status(signedIn() ? "登录成功，旧记忆尚未关联完成。请点击“重试关联旧记忆”，无需再次投稿。" : failure(error, "verify")); }
     finally { verifying = false; button.disabled = !verifier; showMode(); changed(); }
   }
   async function retryLink() {
