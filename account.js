@@ -16,8 +16,11 @@
     if (readProof()) return "旧记忆尚待关联，请点击重试，无需重新投稿。";
     return smsAvailable() ? "其他设备使用同一手机号登录，即可查看账号中的记忆。" : "可以继续查看账号中的记忆。退出后暂时无法通过短信重新登录。";
   }
-  const markup = () => {
-    if (!smsAvailable() && !signedIn()) return `<div class="memory-account-note" data-account-note><div><strong>${smsPaused}</strong><p>${accountHint()}</p></div></div>`;
+  const markup = (afterSubmission = false) => {
+    if (!smsAvailable() && !signedIn()) {
+      if (afterSubmission) return '<div data-account-note hidden></div>';
+      return '<div class="memory-account-note" data-account-note><p>请用投稿时的设备和浏览器查看。</p></div>';
+    }
     return `<div class="memory-account-note" data-account-note>
     <div><strong>${signedIn() ? `已登录 · ${mask(user.phone)}` : "让电脑和手机记住同一个你"}</strong>
     <p>${accountHint()}</p></div>
@@ -25,7 +28,7 @@
   };
   window.tuhuiAccount = { markup };
   function refreshNotes() {
-    document.querySelectorAll("[data-account-note]").forEach(el => { el.outerHTML = markup(); });
+    document.querySelectorAll("[data-account-note]").forEach(el => { el.outerHTML = markup(Boolean(el.closest("#memorySubmissionSuccess"))); });
   }
   function status(message) { dialog.querySelector("[data-account-status]").textContent = message; }
   async function refreshUser() {

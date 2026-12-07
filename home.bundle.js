@@ -458,8 +458,11 @@ window.TUHUI_CONFIG = Object.freeze({
     if (readProof()) return "旧记忆尚待关联，请点击重试，无需重新投稿。";
     return smsAvailable() ? "其他设备使用同一手机号登录，即可查看账号中的记忆。" : "可以继续查看账号中的记忆。退出后暂时无法通过短信重新登录。";
   }
-  const markup = () => {
-    if (!smsAvailable() && !signedIn()) return `<div class="memory-account-note" data-account-note><div><strong>${smsPaused}</strong><p>${accountHint()}</p></div></div>`;
+  const markup = (afterSubmission = false) => {
+    if (!smsAvailable() && !signedIn()) {
+      if (afterSubmission) return '<div data-account-note hidden></div>';
+      return '<div class="memory-account-note" data-account-note><p>请用投稿时的设备和浏览器查看。</p></div>';
+    }
     return `<div class="memory-account-note" data-account-note>
     <div><strong>${signedIn() ? `已登录 · ${mask(user.phone)}` : "让电脑和手机记住同一个你"}</strong>
     <p>${accountHint()}</p></div>
@@ -467,7 +470,7 @@ window.TUHUI_CONFIG = Object.freeze({
   };
   window.tuhuiAccount = { markup };
   function refreshNotes() {
-    document.querySelectorAll("[data-account-note]").forEach(el => { el.outerHTML = markup(); });
+    document.querySelectorAll("[data-account-note]").forEach(el => { el.outerHTML = markup(Boolean(el.closest("#memorySubmissionSuccess"))); });
   }
   function status(message) { dialog.querySelector("[data-account-status]").textContent = message; }
   async function refreshUser() {
@@ -8658,7 +8661,7 @@ async function handleContributionSubmit(
     const modal=document.querySelector("#contributionModal");
     modal.querySelector("#contributionForm").hidden=true;
     const success=modal.querySelector("#memorySubmissionSuccess");success.hidden=false;
-    success.innerHTML=`<h3 tabindex="-1">记忆已保存，已点亮${escapeHtml(submittedPoint.nameModern)}</h3><p>无需重复投稿，馆员审核后会出现在公众记忆。</p>${window.tuhuiAccount?.markup() || ""}<button type="button" class="btn primary" data-memory-postcard>生成专属照片</button><button type="button" class="btn ghost" data-memory-finish>返回地图</button>`;
+    success.innerHTML=`<h3 tabindex="-1">投稿已保存，可在『我的记忆』查看。</h3><p>审核通过后将公开。</p>${window.tuhuiAccount?.markup(true) || ""}<button type="button" class="btn primary" data-memory-postcard>生成专属照片</button><button type="button" class="btn ghost" data-memory-finish>返回地图</button>`;
     success.querySelector("[data-memory-finish]").onclick=()=>{closeContributionModal();focusPersonalLitPoint(submittedPoint);showPersonalLightCelebration(submittedPoint,processingStarted);};
     // Local files let the newly saved contribution export even if temporary cloud URLs are not ready.
     const postcardItem = myContributionData?.items?.find(item => (item.id || item._id) === submissionId) || {

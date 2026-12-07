@@ -7393,7 +7393,7 @@ async function handleContributionSubmit(
     const modal=document.querySelector("#contributionModal");
     modal.querySelector("#contributionForm").hidden=true;
     const success=modal.querySelector("#memorySubmissionSuccess");success.hidden=false;
-    success.innerHTML=`<h3 tabindex="-1">记忆已保存，已点亮${escapeHtml(submittedPoint.nameModern)}</h3><p>无需重复投稿，馆员审核后会出现在公众记忆。</p>${window.tuhuiAccount?.markup() || ""}<button type="button" class="btn primary" data-memory-postcard>生成专属照片</button><button type="button" class="btn ghost" data-memory-finish>返回地图</button>`;
+    success.innerHTML=`<h3 tabindex="-1">投稿已保存，可在『我的记忆』查看。</h3><p>审核通过后将公开。</p>${window.tuhuiAccount?.markup(true) || ""}<button type="button" class="btn primary" data-memory-postcard>生成专属照片</button><button type="button" class="btn ghost" data-memory-finish>返回地图</button>`;
     success.querySelector("[data-memory-finish]").onclick=()=>{closeContributionModal();focusPersonalLitPoint(submittedPoint);showPersonalLightCelebration(submittedPoint,processingStarted);};
     // Local files let the newly saved contribution export even if temporary cloud URLs are not ready.
     const postcardItem = myContributionData?.items?.find(item => (item.id || item._id) === submissionId) || {
