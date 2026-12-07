@@ -7,7 +7,19 @@ const server=http.createServer((req,res)=>{
   if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
   fs.readFile(file,(e,data)=>{if(e){res.writeHead(404).end();return;}res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp'})[path.extname(file)]||'application/octet-stream');res.end(data);});
 });
-let saved=[],attempts=[],lostOnce=true;
+// The homepage references a remote mirror; serve exactly those static assets from the checkout.
+async function isolate(page,url){
+  await page.route('**/*',route=>{
+    const req=route.request(),u=new URL(req.url());
+    if(req.method()!=='GET')return route.abort();
+    if(u.origin===url)return route.continue();
+    if(!u.pathname.startsWith('/site-assets/'))return route.abort();
+    const file=path.resolve(root,u.pathname.replace(/^\/site-assets\/[^/]+\//,''));
+    if(!file.startsWith(root+path.sep)||!fs.statSync(file,{throwIfNoEntry:false})?.isFile())return route.abort();
+    return route.fulfill({path:file,headers:{'access-control-allow-origin':'*'}});
+  });
+}
+let saved=[],attempts=[],lostOnce=true,listPage=null,failList=false;
 function result(name,data,admin){
   if(name==='memoryComments'){
     if(data.action==='submit'){
@@ -16,6 +28,8 @@ function result(name,data,admin){
       if(lostOnce){lostOnce=false;throw Error('模拟响应中断');}
       return {ok:true,status:'approved',message:'评论已发表。'};
     }
+    if(data.action==='list'&&failList){failList=false;throw Error('模拟列表失败');}
+    if(data.action==='list'&&listPage){return {ok:true,items:[listPage[data.cursor?1:0]],nextCursor:data.cursor?null:'next'};}
     if(data.action==='list')return {ok:true,items:saved.filter(c=>c.status==='approved'),nextCursor:null};
     if(data.action==='queue'){assert(admin);return {ok:true,items:saved.filter(c=>data.status==='all'||c.status===data.status).map(c=>({...c,pointName:'四川大学',parentPublic:true,parentText:'用于本地自检的原帖正文。'})),nextCursor:null};}
     if(data.action==='delete'){assert(admin);saved.find(c=>c.id===data.id).status='deleted';return {ok:true,status:'deleted'};}
@@ -31,6 +45,7 @@ function result(name,data,admin){
     const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.exposeFunction('commentTestCall',({name,data})=>({result:result(name,data,false)}));
+    await isolate(page,url);
     await page.route('**/cloudbase.full.js*',r=>r.fulfill({contentType:'text/javascript',body:'window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error("Local test only")})}})};'}));
     await page.goto(url);
     await page.waitForFunction(()=>document.querySelectorAll('.map-marker').length>0);
@@ -40,22 +55,42 @@ function result(name,data,admin){
       ensurePublicMemoryPanel();publicArchivePlaces=collectPublicMemoryPlaces();publicMemoriesError='';publicMemoriesLoaded=true;
       document.querySelector('#publicMemoryPanel').hidden=false;document.body.classList.add('modal-open');renderPublicFeed();
     });
-    await page.locator('[data-public-comments="p"]').click();
-    await page.getByText('暂无公开评论，欢迎留下你的感受。',{exact:true}).waitFor();
+    const entry=page.locator('[data-public-comments="p"]');
+    assert.equal(await entry.innerText(),'评论');
+    await entry.click();
+    await page.getByText('暂无评论',{exact:true}).waitFor();
+    const area=page.locator('.memory-comments'),editor=area.locator('textarea'),nick=area.locator('[name=nickname]'),consent=area.locator('[name=consent]');
+    assert(await area.locator('h3').evaluate(el=>el===document.activeElement));
+    assert.equal(await nick.isVisible(),false);
+    assert.equal(await editor.getAttribute('rows'),'2');
+    assert.equal(await consent.isChecked(),false);
+    assert(await area.evaluate(s=>!!(s.querySelector('form').compareDocumentPosition(s.querySelector('[data-comments-list]')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    await editor.fill('测试未同意');
+    await area.getByRole('button',{name:'发表',exact:true}).click();
+    assert.equal(attempts.length,0);
+    for(const width of [320,390]){
+      await page.setViewportSize({width,height:width===320?568:844});
+      assert(await area.evaluate(s=>s.scrollWidth<=s.clientWidth && document.documentElement.scrollWidth<=innerWidth));
+    }
+    await area.locator('summary').click();
     await page.locator('[name=nickname]').fill('<b>读者</b>');
     const text='这段记忆让我想到自己的校园生活。<img src=x onerror=alert(1)>';
     await page.locator('.memory-comment-form textarea').fill(text);
     await page.locator('[name=consent]').check();
-    await page.getByRole('button',{name:'发表评论'}).click();
+    await page.getByRole('button',{name:'发表',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('[data-comment-result]').textContent.includes('模拟响应中断'));
     assert.equal(await page.locator('.memory-comment-form textarea').inputValue(),text);
-    await page.getByRole('button',{name:'发表评论'}).click();
+    await page.getByRole('button',{name:'发表',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('[data-comment-result]').textContent.includes('评论已发表'));
     assert.equal(attempts[0],attempts[1]);assert.equal(saved.length,1);await page.locator('.memory-comment').waitFor();assert.equal(await page.locator('.memory-comment').count(),1);
+    assert.equal(await nick.isVisible(),false);
+    assert.equal(await consent.isChecked(),false);
+    await page.setViewportSize({width:1440,height:1000});
     // Curator sees every submitted comment immediately, with original-post context.
     const admin=await browser.newPage({viewport:{width:1440,height:1000}});
     admin.on('pageerror',e=>errors.push(e.message));
     await admin.exposeFunction('commentTestCall',({name,data})=>({result:result(name,data,true)}));
+    await isolate(admin,url);
     await admin.route('https://static.cloudbase.net/**',r=>r.fulfill({contentType:'text/javascript',body:'window.cloudbase={init:()=>({auth:()=>({anonymousAuthProvider:()=>({signIn:async()=>{}})}),callFunction:window.commentTestCall})};'}));
     await admin.goto(url+'/admin.html');
     await admin.locator('.comment-review-card').waitFor();
@@ -69,7 +104,7 @@ function result(name,data,admin){
     assert.equal(await admin.locator('[data-comment-filter]').inputValue(),'all');
     assert.equal(await admin.getByRole('button',{name:'通过并公开',exact:true}).count(),0);
     assert.equal(await admin.getByRole('button',{name:'删除评论',exact:true}).count(),1);
-    await page.getByRole('button',{name:'刷新评论',exact:true}).click();
+    await page.getByRole('button',{name:'刷新',exact:true}).click();
     await page.locator('.memory-comment').waitFor();
     assert.equal(await page.locator('.memory-comment p').textContent(),text);
     assert.equal(await page.locator('.memory-comment img').count(),0);
@@ -85,14 +120,26 @@ function result(name,data,admin){
     admin.once('dialog',d=>d.accept());
     await admin.getByRole('button',{name:'删除评论'}).click();
     await admin.getByText('评论已删除，公众不再可见，后台记录保留。',{exact:true}).waitFor();
-    await page.getByRole('button',{name:'刷新评论',exact:true}).click();
-    await page.getByText('暂无公开评论，欢迎留下你的感受。',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'刷新',exact:true}).click();
+    await page.getByText('暂无评论',{exact:true}).waitFor();
     assert.equal(saved[0].status,'deleted');
     assert.equal(await admin.locator('.comment-review-card').count(),1);
     assert.equal(await admin.getByRole('button',{name:'删除评论'}).count(),0);
     await admin.locator('[data-comment-filter]').selectOption('deleted');
     await admin.locator('.comment-review-card').waitFor();
     assert.equal(await admin.locator('.comment-review-text').textContent(),text);
+    listPage=[{id:'p1',nickname:'读者',text:'第1条',createdAt:1000},{id:'p2',nickname:'读者',text:'第2条',createdAt:2000}];
+    const refresh=area.locator('[data-comments-refresh]');
+    await refresh.click();await area.getByText('第1条',{exact:true}).waitFor();
+    assert.equal(await area.locator('[data-comments-count]').textContent(),'');
+    await area.getByRole('button',{name:'更多评论'}).click();
+    await area.getByText('第2条',{exact:true}).waitFor();
+    assert.equal(await area.locator('[data-comments-count]').textContent(),'（2）');
+    failList=true;
+    await refresh.click();await area.getByText(/模拟列表失败/).waitFor();
+    assert.equal(await area.locator('.memory-comment').count(),2);
+    await refresh.click();await area.getByRole('button',{name:'更多评论'}).waitFor();
+    assert.equal(await area.locator('.memory-comment').count(),1);
     assert.deepEqual(errors,[]);
     console.log('PASS: post entry, immediate visibility, preserved draft/retry nonce, curator all-comments context/deletion and retained history, escaped text, desktop/mobile layouts and no page errors.');
     await page.evaluate(()=>{

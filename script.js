@@ -3337,7 +3337,7 @@ function ensurePublicMemoryPanel() {
       showPublicMemoryPost(commentButton.dataset.publicComments);
       const section=panel.querySelector(".memory-comments");
       section?.scrollIntoView({block:"start",behavior:"smooth"});
-      section?.querySelector("textarea")?.focus({preventScroll:true});
+      section?.querySelector("h3")?.focus({preventScroll:true});
       return;
     }
     const postButton = event.target.closest("[data-public-post]");
@@ -3486,7 +3486,7 @@ function renderPublicPostCards(memories) {
         ${renderPostCover(memory, point)}<div class="memory-post-copy"><h3>${escapeHtml(text.slice(0,56))}${text.length>56 ? "…" : ""}</h3><span>${escapeHtml(memory.pointName || point.nameModern || "成都")}</span></div>
       </button>
       <div class="public-memory-like-row"><small>${escapeHtml(memory.approximateTime || "城市记忆")}</small><button type="button" class="public-memory-like" data-public-like="${escapeHtml(memory.id)}" aria-pressed="${memory.likedByMe === true}" ${publicLikePending.has(memory.id) ? "disabled" : ""}>${publicLikeLabel(memory)}</button><span data-like-status role="status" aria-live="polite"></span></div>
-      <button type="button" class="memory-post-comment-link" data-public-comments="${escapeHtml(memory.id)}">查看 / 留下评论</button>
+      <button type="button" class="memory-post-comment-link" data-public-comments="${escapeHtml(memory.id)}">评论</button>
     </article>`;
   });
   return `<div class="memory-feed-grid">${[0,1].map(column=>`<div class="memory-feed-column">${cards.filter((card,index)=>index%2===column).join("")}</div>`).join("")}</div>`;

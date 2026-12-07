@@ -16,19 +16,20 @@
   function markup(id){
     const prefix=`comment-${id}`;
     return `<section class="memory-comments" data-comment-memory="${esc(id)}" aria-label="这篇记忆的评论">
-      <div class="memory-comments__heading"><h3>评论 · 记忆的回声</h3><button type="button" data-comments-refresh>刷新评论</button></div>
-      <p class="memory-comments__hint">分享你的感受，让城市记忆多一份回声。</p>
-      <div data-comments-list></div><p data-comments-status role="status" aria-live="polite"></p>
-      <button type="button" data-comments-more hidden>查看更多评论</button>
-      <form class="memory-comment-form">
-        <label for="${esc(prefix)}-name">你的称呼（选填，公开展示）</label>
-        <input id="${esc(prefix)}-name" name="nickname" maxlength="20" autocomplete="off" placeholder="不填则显示“读者”">
-        <label for="${esc(prefix)}-text">留下你的感受</label>
-        <textarea id="${esc(prefix)}-text" name="text" rows="4" maxlength="500" required placeholder="分享与这份记忆有关的感受或补充，最多 500 字。"></textarea>
-        <label class="memory-comment-consent"><input type="checkbox" name="consent" required><span>我同意公开评论及称呼，不填写电话、住址等私人信息。</span></label>
-        <button type="submit">发表评论</button>
+      <div class="memory-comments__heading"><h3 tabindex="-1">评论<span data-comments-count></span></h3><button type="button" data-comments-refresh>刷新</button></div>
+      <form class="memory-comment-form" aria-label="发表评论">
+        <textarea name="text" rows="2" maxlength="500" required aria-label="评论内容，最多 500 字" placeholder="写评论，请勿留下电话或住址"></textarea>
+        <details><summary>添加称呼（选填）</summary>
+          <input id="${esc(prefix)}-name" name="nickname" maxlength="20" autocomplete="off" aria-label="公开称呼" placeholder="不填则显示“读者”">
+        </details>
+        <div class="memory-comment-actions">
+          <label class="memory-comment-consent"><input type="checkbox" name="consent" required><span>同意公开评论及称呼</span></label>
+          <button type="submit">发表</button>
+        </div>
         <p data-comment-result role="status" aria-live="polite"></p>
-      </form></section>`;
+      </form>
+      <div data-comments-list></div><p data-comments-status role="status" aria-live="polite"></p>
+      <button type="button" data-comments-more hidden>更多评论</button></section>`;
   }
   function mount(section,app){
     if(!section||section.dataset.mounted)return;
@@ -46,13 +47,15 @@
         if(!Array.isArray(result.items))throw Error("评论列表读取失败。");
         items=append?[...items,...result.items]:result.items;cursor=result.nextCursor;
         items=[...new Map(items.map(c=>[c.id,c])).values()];
-        list.innerHTML=items.map(c=>`<article class="memory-comment"><header><strong>${esc(c.nickname)}</strong><time>${esc(date(c.createdAt))}</time></header><p>${esc(c.text)}</p></article>`).join("");
-        status.textContent=items.length?`已显示 ${items.length} 条公开评论。`:"暂无公开评论，欢迎留下你的感受。";
+        list.innerHTML=items.map(c=>`<article class="memory-comment"><header><strong>${esc(c.nickname)}</strong><time title="${esc(date(c.createdAt))}">${esc(new Date(c.createdAt).toLocaleDateString("zh-CN",{timeZone:"Asia/Shanghai"}))}</time></header><p>${esc(c.text)}</p></article>`).join("");
+        section.querySelector("[data-comments-count]").textContent=items.length&&!cursor?`（${items.length}）`:"";
+        status.textContent=items.length?"":"暂无评论";
         more.hidden=!cursor;
-      }catch(e){if(alive())status.textContent=`${e.message} 已有内容保留，可点击“刷新评论”重试。`;}
+      }catch(e){if(alive())status.textContent=`${e.message} 请点「刷新」重试。`;}
       finally{loading=false;if(alive()){more.disabled=refresh.disabled=false;if(reloadRequested){reloadRequested=false;void load();}}}
     }
     refresh.onclick=()=>load();more.onclick=()=>load(true);
+    form.onreset=()=>{form.querySelector("details").open=false;};
     form.onsubmit=async event=>{
       event.preventDefault();if(sending||!form.reportValidity())return;
       const body={memoryId,text:form.elements.text.value.trim(),nickname:form.elements.nickname.value.trim(),consent:form.elements.consent.checked};
