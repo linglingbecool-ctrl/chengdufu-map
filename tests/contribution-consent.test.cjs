@@ -32,6 +32,30 @@ const root = path.resolve(__dirname, '..');
     const submit = page.locator('#contributionSubmit');
     const boxes = page.locator('#memoryConsents input');
     assert.equal(await boxes.count(),2);
+    const toggle = page.locator('#toggleMemoryConsents');
+    const checked = () => boxes.evaluateAll(items=>items.map(item=>item.checked));
+    assert.deepEqual(await checked(),[false,false]);
+    assert.equal(await toggle.innerText(),'一键勾选两项');
+    assert(await toggle.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return r.height>=44 && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }),'The bulk control must be visible and directly tappable on a small screen');
+    await toggle.tap();
+    assert.deepEqual(await checked(),[true,true]);
+    assert.equal(await toggle.innerText(),'取消全选');
+    assert.equal(await submit.innerText(),'确认投稿并点亮');
+    await boxes.nth(0).tap();
+    assert.deepEqual(await checked(),[false,true]);
+    assert.equal(await toggle.innerText(),'一键勾选两项');
+    assert.match(await submit.innerText(),/还差1项/);
+    await toggle.tap();
+    assert.deepEqual(await checked(),[true,true]);
+    assert.equal(await toggle.innerText(),'取消全选');
+    await toggle.tap();
+    assert.deepEqual(await checked(),[false,false]);
+    assert.equal(await toggle.innerText(),'一键勾选两项');
+    assert.equal(await page.evaluate(()=>window.recordedWrites.length),0);
     for(let i=0;i<2;i++) {
       const box=boxes.nth(i);
       assert.equal(await box.isChecked(),false);
@@ -49,6 +73,6 @@ const root = path.resolve(__dirname, '..');
     assert.equal(await page.evaluate(()=>window.recordedWrites.length),0);
     await submit.click();
     assert.deepEqual(await page.evaluate(()=>window.recordedWrites),[[true,true]]);
-    console.log('PASS: explicit consent, tappable rows, visible focus, and exactly one authorized local write attempt.');
+    console.log('PASS: bulk and individual consent, undo, small-screen tap targets, visible focus, and one write attempt only after explicit submission.');
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

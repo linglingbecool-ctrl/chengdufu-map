@@ -7486,7 +7486,9 @@ body.scene-overlay-open {
 .memory-wizard-step{min-height:200px}.memory-wizard-step h3{font-size:1.15rem;margin:14px 0 20px;outline:none}
 #memoryConsents { min-width:0; margin:0 0 18px; padding:0; border:0; }
 #memoryConsents legend { padding:0; color:var(--ink); font-size:1.06rem; font-weight:700; }
-#memoryConsentHint { margin:4px 0 10px; color:#5f5044; font-size:.94rem; }
+.memory-consent-tools { display:flex; align-items:center; gap:10px; margin:6px 0 10px; }
+#toggleMemoryConsents { flex:none; min-height:44px; }
+#memoryConsentHint { margin:0; color:#5f5044; font-size:.94rem; }
 #memoryConsents[data-attempted] #memoryConsentHint { color:#922e23; font-weight:700; }
 #memoryConsents .contribution-consent { gap:12px; min-height:48px; margin:8px 0; padding:12px; border:1px solid #ad9984; border-radius:8px; background:#fffcf6; font-size:1rem; line-height:1.55; }
 #memoryConsents .contribution-consent strong { display:block; margin-bottom:2px; color:var(--ink); }

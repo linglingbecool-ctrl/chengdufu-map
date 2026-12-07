@@ -7708,7 +7708,10 @@ function ensureContributionModal() {
           <h3 tabindex="-1">确认这份记忆</h3>
           <fieldset id="memoryConsents">
             <legend>投稿前，请勾选以下两项</legend>
-            <p id="memoryConsentHint" role="status"></p>
+            <div class="memory-consent-tools">
+              <button type="button" class="btn ghost" id="toggleMemoryConsents" aria-controls="consentToPublish rightsConfirmed">一键勾选两项</button>
+              <p id="memoryConsentHint" role="status"></p>
+            </div>
             <label class="contribution-consent">
               <input id="consentToPublish" type="checkbox" required aria-describedby="memoryConsentHint">
               <span><strong>同意公开展示</strong>我已阅读并同意<a href="./copyright-20260908.html" target="_blank" rel="noopener">《版权与使用授权声明》</a>，同意本投稿经审核后公开展示，并按声明约定使用。</span>
@@ -7737,6 +7740,12 @@ function ensureContributionModal() {
     );
 
   modal.querySelector("#memoryConsents").onchange = () => updateMemoryConsentPrompt(modal);
+  modal.querySelector("#toggleMemoryConsents").onclick = () => {
+    const boxes = modal.querySelectorAll("#consentToPublish, #rightsConfirmed");
+    const select = Array.from(boxes).some(box => !box.checked);
+    boxes.forEach(box => { box.checked = select; });
+    updateMemoryConsentPrompt(modal);
+  };
   modal.querySelector("#memoryNextStep").onclick = () => advanceMemoryStep();
   modal.querySelector("#memoryPreviousStep").onclick = () => showMemoryStep(contributionStep - 1);
   modal.querySelector("[data-save-memory-draft]").onclick = () => closeContributionModal();
@@ -7992,7 +8001,8 @@ function updateMemoryConsentPrompt(modal, locateMissing = false) {
   }
   const hint = modal.querySelector("#memoryConsentHint");
   const remaining = missing.map(box => "「" + box.labels[0].querySelector("strong").textContent + "」").join("和");
-  hint.textContent = !missing.length ? "两项均已勾选，可以投稿。" : attempted ? "请勾选" + remaining + "。" : "点选整行即可勾选。";
+  group.querySelector("#toggleMemoryConsents").textContent = missing.length ? "一键勾选两项" : "取消全选";
+  hint.textContent = !missing.length ? "两项均已勾选，可以投稿。" : attempted ? "请勾选" + remaining + "。" : "也可逐项勾选。";
   modal.querySelector("#contributionSubmit").textContent = missing.length ? "去勾选（还差" + missing.length + "项）" : "确认投稿并点亮";
   if (locateMissing && missing.length) {
     missing[0].focus({preventScroll: true});
