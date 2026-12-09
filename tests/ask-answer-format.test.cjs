@@ -24,3 +24,11 @@ assert.doesNotMatch(ctx.renderAnswer('<img src=x onerror=alert(1)>'),/<img/);
 const notice=ctx.renderAnswer(oldAnswer,sources,'本次响应较慢，请稍后重试。');
 assert.match(notice,/本次响应较慢/);assert.doesNotMatch(notice.match(/<p[^>]*>.*?<\/p>/)[0],/印经时刷墨/);
 console.log('PASS: single paragraph, concise sources, legacy cache, unknown page honesty, deduplication and escaping');
+
+vm.runInNewContext(fs.readFileSync('evidence-data.js','utf8'),ctx);
+for(const n of [33,37,39,40]){
+  const html=ctx.renderAnswer(`结论\n参考记载。\n文献依据\n1｜《成都通览》｜PDF第${n}页`);
+  assert.ok(html.includes(`href="./evidence-pages/tonglan-p${n}.jpg"`));
+  assert.ok(fs.existsSync(`evidence-pages/tonglan-p${n}.jpg`));
+}
+assert.doesNotMatch(ctx.renderAnswer('结论\n参考记载。\n文献依据\n1｜《成都通览》｜PDF第38页'),/href=/);

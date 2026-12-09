@@ -1534,14 +1534,14 @@ const CORE_POINT_KNOWLEDGE = {
 const MAP_HUB_MODES = {
   explore: {
     label: "01 · 探古",
-    caption: "六个核心点位正在古图上显影",
+    caption: "29个点位正在古图上显影",
     hint: "点击地名，阅读古今点位档案"
   },
 
   ask: {
     label: "02 · 问图",
-    caption: "选择核心点位，让地图与馆藏证据同步聚焦",
-    hint: "选择一个核心点位，输入想了解的问题"
+    caption: "选择任一点位，让地图与馆藏证据同步聚焦",
+    hint: "选择一个点位，输入想了解的问题"
   },
 
   memory: {
@@ -2376,22 +2376,6 @@ function updateMapPointContext(
     return;
   }
 
-  const isCorePoint =
-    citywalkOrder.includes(
-      point.id
-    );
-
-  if (!isCorePoint) {
-    context.textContent =
-      `${
-        point.nameModern ||
-        point.nameAncient ||
-        "该点位"
-      }尚未进入六点位馆藏知识库，请切回“探古”阅读基础档案。`;
-
-    return;
-  }
-
   context.textContent =
     `古图“${
       point.nameAncient ||
@@ -2563,13 +2547,7 @@ function setMapHubMode(
       activePoint
     );
 
-    if (
-      drawerOpen &&
-      notifyAi &&
-      citywalkOrder.includes(
-        activePoint.id
-      )
-    ) {
+    if (drawerOpen && notifyAi) {
       notifyAiPointSelection(
         activePoint.id
       );
@@ -2602,16 +2580,7 @@ function handleMapPointInteraction(
   );
 
   if (mapHubMode === "ask") {
-    if (
-      citywalkOrder.includes(
-        point.id
-      )
-    ) {
-      notifyAiPointSelection(
-        point.id
-      );
-    }
-
+    notifyAiPointSelection(point.id);
     return;
   }
 
@@ -2715,8 +2684,6 @@ function bindPointPicker() {
     if (!point) return;
     closePointPicker();
     document.querySelector(`[data-point-status="${pointPickerStatus}"]`).focus({ preventScroll: true });
-    // 馆藏问图只支持六个核心点位，其他地点选中后进入其可用的探古档案。
-    if (mapHubMode === "ask" && !citywalkOrder.includes(point.id)) setMapHubMode("explore");
     handleMapPointInteraction(point);
   });
 }
@@ -2915,7 +2882,7 @@ function initMapHubShell() {
           ?.pointId;
 
       // 地点数据可能仍在加载；先保存读者刚选的地点，渲染时据此聚焦。
-      if (citywalkOrder.includes(pointId)) activeMapPointId = pointId;
+      if (pointId && pointId !== "all" && document.querySelector("#aiPointSelect")?.value === pointId) activeMapPointId = pointId;
 
       const point =
         allPoints.find(
@@ -8964,65 +8931,7 @@ window.addEventListener("tuhui:account-changed", async () => {
   const STORAGE_KEY = "tuhui_cloudbase_publishable_key";
   const THREAD_KEY = "tuhui_agent_thread_id";
 
-  const pointQuestions = {
-    all: {
-      name: "所有点位",
-      questions: []
-    },
-    jiuyanqiao: {
-      name: "九眼桥",
-      questions: [
-        "九眼桥何时修建？请给出文献名和 PDF 页码。",
-        "古图上的九贤桥与九眼桥是什么关系？",
-        "九眼桥旧桥、新桥和仿古桥经历了哪些变化？"
-      ]
-    },
-
-    wuhouci: {
-      name: "武侯祠",
-      questions: [
-        "武侯祠在现有文献中有哪些可靠记载？",
-        "武侯祠的攻心联是什么时候出现的？请给出处。",
-        "关于昭烈陵和诸葛铜鼓，哪些内容只能作为旧说？"
-      ]
-    },
-
-    wenshuyuan: {
-      name: "文殊院",
-      questions: [
-        "文殊院在清代成都寺院格局中处于什么位置？",
-        "文殊院街与头福街是什么关系？",
-        "现有资料能否确定文殊院最早创建年代？"
-      ]
-    },
-
-    qingyanggong: {
-      name: "青羊宫",
-      questions: [
-        "青羊宫有哪些可以直接引用的历史记载？",
-        "青羊肆、青羊观和青羊宫是什么关系？",
-        "古图上的青羊宫与今天的范围能否直接等同？"
-      ]
-    },
-
-    mancheng: {
-      name: "满城（宽窄巷子、人民公园一带）",
-      questions: [
-        "成都满城是什么时候形成的？请列出不同文献表述。",
-        "宽窄巷子能否代表历史上满城的全部范围？",
-        "文献记载的满城街巷数量为什么不同？"
-      ]
-    },
-
-    hongpailou: {
-      name: "红牌楼",
-      questions: [
-        "红牌楼为什么叫红牌楼？现有资料能否确定？",
-        "目前能可靠确认的红牌楼历史信息有哪些？",
-        "关于红牌楼，哪些流行说法尚无直接文献支持？"
-      ]
-    }
-  };
+  const pointQuestions = Object.create(null);
 
   // ========================================================
   // 比赛演示：固定三道问题
@@ -9262,7 +9171,7 @@ window.addEventListener("tuhui:account-changed", async () => {
         const label = page ? `${book} · ${page}` : book;
         const origins = evidenceSources.filter(item => item.title === source.title && item.page === source.page);
         const quote = origins.length === 1 ? origins[0].quote?.trim() : "";
-        if (!references.has(label) || quote) references.set(label, quote);
+        if (!references.has(label) || quote) references.set(label, { book, page, quote });
       }
     }
     let answer = notice || paragraphs.join(" ");
@@ -9270,8 +9179,21 @@ window.addEventListener("tuhui:account-changed", async () => {
       answer = "暂时无法生成回答，请稍后重试。";
     }
     const html = [`<p class="ai-answer-paragraph">${inlineMarkup(escapeHtml(answer))}</p>`];
-    for (const [label, quote] of references) {
-      html.push(`<small class="ai-answer-references">参考${escapeHtml(label)}${quote ? `<br>“${escapeHtml(quote)}”` : ""}</small>`);
+    for (const [label, {book, page, quote}] of references) {
+      const range = page.match(/第(\d+)(?:[—-](\d+))?页/);
+      const links = new Map();
+      if (range) {
+        for (const record of window.TUHUI_EVIDENCE?.records || []) {
+          if (record.title !== book || record.sourceType !== "public-domain") continue;
+          for (const scan of record.pages || []) {
+            if (scan.page >= +range[1] && scan.page <= +(range[2] || range[1])) links.set(scan.page, scan.src);
+          }
+        }
+      }
+      const pages = [...links].sort(([a], [b]) => a - b).map(([n, src]) =>
+        `<a href="${escapeHtml(src)}" target="_blank" rel="noopener">查看第${n}页原图 ↗</a>`
+      ).join(" ");
+      html.push(`<small class="ai-answer-references">参考${escapeHtml(label)}${pages ? " " + pages : ""}${quote ? `<br>“${escapeHtml(quote)}”` : ""}</small>`);
     }
     return html.join("");
   }
@@ -9526,7 +9448,7 @@ window.addEventListener("tuhui:account-changed", async () => {
       name: "askEvidenceQuestion",
       data: {
         question,
-        // 全库查询不带入六个重点地点之一；后端仍可从问题识别具体地名。
+        // 全库查询不带入指定地点；后端仍可从问题识别具体地名。
         pointId: pointId === "all" ? "" : pointId,
         requestId: createId("evidence")
       },
@@ -10258,6 +10180,9 @@ window.addEventListener("tuhui:account-changed", async () => {
     elements.accessKeyInput.value =
       getPublishableKey();
 
+    for (const option of elements.pointSelect.options) {
+      pointQuestions[option.value] = { name: option.textContent.trim() };
+    }
     bindEvents();
 
     selectPoint(

@@ -21,7 +21,30 @@ const POINT_ALIASES = Object.freeze({
   wenshuyuan: ["文殊院", "头福街", "文殊院街"],
   qingyanggong: ["青羊宫", "青羊观", "青羊肆", "二仙庵", "花会", "铜羊"],
   mancheng: ["满城", "少城", "内城", "宽巷子", "窄巷子", "井巷子"],
-  hongpailou: ["红牌楼", "红牌楼北街", "永丰场"]
+  hongpailou: ["红牌楼", "红牌楼北街", "永丰场"],
+  sichuandaxue: ["四川大学", "川大", "望江校区"],
+  huaxiba: ["华西坝", "华西校区", "华西协合大学"],
+  jiulidi: ["九里堤"],
+  zhaojuesi: ["昭觉寺"],
+  tianhuizhen: ["天回镇"],
+  shahepu: ["沙河铺"],
+  damianpu: ["大面铺"],
+  simaqiao: ["驷马桥"],
+  tianyashi: ["天涯石"],
+  huayangxian: ["华阳县治所", "华阳县", "正府街"],
+  wannianchang: ["万年场"],
+  chengdufuwenmiao: ["成都府文庙", "成都文庙", "文翁路"],
+  anshunqiao: ["安顺桥"],
+  wanliqiao: ["万里桥"],
+  huanhuaxi: ["浣花溪"],
+  dufucaotang: ["杜甫草堂", "少陵草堂", "浣花草堂"],
+  wangjianglou: ["望江楼公园", "望江楼", "薛涛井"],
+  zongduyamen: ["总督衙门", "督院街", "四川总督署"],
+  dongjiaochang: ["东教场", "东较场"],
+  beijiaochang: ["北教场", "北较场"],
+  zhijishi: ["知机石", "支矶石", "支机石", "支機石"],
+  dacisi: ["大慈寺"],
+  wukuaishi: ["五块石", "五塊石"]
 });
 
 const HISTORY_INTENT_TERMS = [
@@ -31,7 +54,7 @@ const HISTORY_INTENT_TERMS = [
   "码头", "水运", "功能", "文献", "记载", "证据", "原页", "页码",
   "铜羊", "花会", "街巷", "拆除", "重建", "改名",
   "哪年", "始建", "建成", "多大", "多长", "多宽", "多高", "在哪", "哪里",
-  "是谁", "谁建", "简介", "介绍", "来历"
+  "是谁", "谁建", "简介", "介绍", "来历", "故事", "讲讲", "说说", "特点", "典故", "起源", "以前", "最早", "传说", "有什么", "有哪些"
 ];
 
 const STOP_TOKENS = new Set([
@@ -130,7 +153,7 @@ function inferPointId(question, requestedPointId) {
     normalized.includes(term)
   );
 
-  return hasHistoryIntent && POINT_ALIASES[requestedPointId]
+  return hasHistoryIntent && Object.prototype.hasOwnProperty.call(POINT_ALIASES, requestedPointId)
     ? requestedPointId
     : "";
 }
@@ -230,7 +253,7 @@ async function loadCorpus() {
     if (page.length < size) break;
   }
   const revision = crypto.createHash("sha256")
-    .update("ocr-retrieval-v5|").update(JSON.stringify(records.map(r => [r._id || r.fragment_id, r.source_sha256, r.normalized_summary, r.excerpt, r.citation, r.verification_status])))
+    .update("ocr-retrieval-v6|").update(JSON.stringify(records.map(r => [r._id || r.fragment_id, r.source_sha256, r.normalized_summary, r.excerpt, r.citation, r.verification_status])))
     .digest("hex").slice(0, 24);
   corpusCache = {records, revision, loadedAt: Date.now()};
   return corpusCache;
@@ -244,9 +267,9 @@ async function retrieveEvidence(question, requestedPointId) {
   const topicQuestion = requestedBook.reduce((text, title) => text.split(title).join(" "), question);
   const tokens = buildTokens(topicQuestion);
   const pointId = inferPointId(topicQuestion, requestedPointId);
-  // 简短的指代式问题沿用所选地点；有明确主题的问题仍检索整套文献。
-  if (pointId && /^(哪年|何时|什么时候|多大|多长|多宽|多高|谁建|它|这里|这个)/.test(question)) {
-    tokens.push(...(POINT_ALIASES[pointId] || []));
+  // 地点别名可命中未绑定 point_id 的书籍片段。
+  if (pointId) {
+    for (const alias of POINT_ALIASES[pointId]) if (!tokens.includes(alias)) tokens.push(alias);
   }
   const texts = records.map(searchableText);
   const weights = new Map(tokens.map(token => [token,
@@ -549,7 +572,7 @@ exports.main = async (event = {}) => {
           role: "user",
           content: JSON.stringify({
             question_data: question,
-            point_context: retrieval.pointId || null,
+            point_context: POINT_ALIASES[retrieval.pointId]?.[0] || null,
             evidence_records_json: retrieval.evidence.map(({summary, ...item}) => item)
           })
         }

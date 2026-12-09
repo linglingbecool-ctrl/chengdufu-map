@@ -37,6 +37,19 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  await pointsRequest.continue();
  await page.locator('.map-marker[data-point-id="wuhouci"].active').waitFor();
  assert.match(await page.locator('#pointPickerCurrent').innerText(),/武侯祠/);
+ const points = require('../points.json');
+ const picker = page.locator('#aiPointSelect');
+ assert.equal(await picker.locator('option').count(),points.length+1);
+ for (const {id} of points) {
+   await picker.selectOption(id);
+   const marker = page.locator(`.map-marker[data-point-id="${id}"]`);
+   assert.equal(await marker.evaluate(el=>el.classList.contains('active')),true,id);
+   await picker.selectOption('all');
+   await marker.evaluate(el=>el.click());
+   assert.equal(await picker.inputValue(),id);
+   assert.ok(await picker.isVisible());
+ }
+ await picker.selectOption('wuhouci');
  const input=page.locator('#aiQuestionInput'),send=page.locator('#aiSendButton'),latest=page.locator('.is-latest-answer');
  assert.equal(await page.locator('#aiSuggestions,#aiToggleSuggestions').count(),0);
  await input.fill('武侯祠攻心联是谁写的？');

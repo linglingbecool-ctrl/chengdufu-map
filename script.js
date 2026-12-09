@@ -263,14 +263,14 @@ const CORE_POINT_KNOWLEDGE = {
 const MAP_HUB_MODES = {
   explore: {
     label: "01 · 探古",
-    caption: "六个核心点位正在古图上显影",
+    caption: "29个点位正在古图上显影",
     hint: "点击地名，阅读古今点位档案"
   },
 
   ask: {
     label: "02 · 问图",
-    caption: "选择核心点位，让地图与馆藏证据同步聚焦",
-    hint: "选择一个核心点位，输入想了解的问题"
+    caption: "选择任一点位，让地图与馆藏证据同步聚焦",
+    hint: "选择一个点位，输入想了解的问题"
   },
 
   memory: {
@@ -1105,22 +1105,6 @@ function updateMapPointContext(
     return;
   }
 
-  const isCorePoint =
-    citywalkOrder.includes(
-      point.id
-    );
-
-  if (!isCorePoint) {
-    context.textContent =
-      `${
-        point.nameModern ||
-        point.nameAncient ||
-        "该点位"
-      }尚未进入六点位馆藏知识库，请切回“探古”阅读基础档案。`;
-
-    return;
-  }
-
   context.textContent =
     `古图“${
       point.nameAncient ||
@@ -1292,13 +1276,7 @@ function setMapHubMode(
       activePoint
     );
 
-    if (
-      drawerOpen &&
-      notifyAi &&
-      citywalkOrder.includes(
-        activePoint.id
-      )
-    ) {
+    if (drawerOpen && notifyAi) {
       notifyAiPointSelection(
         activePoint.id
       );
@@ -1331,16 +1309,7 @@ function handleMapPointInteraction(
   );
 
   if (mapHubMode === "ask") {
-    if (
-      citywalkOrder.includes(
-        point.id
-      )
-    ) {
-      notifyAiPointSelection(
-        point.id
-      );
-    }
-
+    notifyAiPointSelection(point.id);
     return;
   }
 
@@ -1444,8 +1413,6 @@ function bindPointPicker() {
     if (!point) return;
     closePointPicker();
     document.querySelector(`[data-point-status="${pointPickerStatus}"]`).focus({ preventScroll: true });
-    // 馆藏问图只支持六个核心点位，其他地点选中后进入其可用的探古档案。
-    if (mapHubMode === "ask" && !citywalkOrder.includes(point.id)) setMapHubMode("explore");
     handleMapPointInteraction(point);
   });
 }
@@ -1644,7 +1611,7 @@ function initMapHubShell() {
           ?.pointId;
 
       // 地点数据可能仍在加载；先保存读者刚选的地点，渲染时据此聚焦。
-      if (citywalkOrder.includes(pointId)) activeMapPointId = pointId;
+      if (pointId && pointId !== "all" && document.querySelector("#aiPointSelect")?.value === pointId) activeMapPointId = pointId;
 
       const point =
         allPoints.find(

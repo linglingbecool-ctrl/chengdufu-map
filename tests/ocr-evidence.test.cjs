@@ -16,6 +16,15 @@ function harness(records, cache = []) {
   const records=Array.from({length:1001},(_,i)=>({_id:`other${i}`,fragment_id:`other${i}`,normalized_summary:'不相关材料'}));
   const ocr={_id:'ocr_test',fragment_id:'ocr_test',record_type:'ocr_chunk',source_title:'《成都街巷志》',source_edition:'2010年版',section:'支矶石街',source_sha256:'v1',source_line_start:101,source_line_end:109,excerpt:'支矶石街的名称来自支矶石。',verification_status:'OCR待核，未逐页校勘',evidence_level:'C'};
   records.push(ocr);
+  const points=require('../points.json');
+  assert.equal(points.length,29);
+  const map=harness(points.map(p=>({...ocr,fragment_id:p.id,_id:p.id,section:'',excerpt:p.nameModern})));
+  for(const point of points){
+    const result=await map.ctx.retrieveEvidence('介绍一下这里的历史',point.id);
+    assert.equal(result.pointId,point.id);
+    assert.equal(result.evidence[0]?.fragmentId,point.id);
+  }
+  assert.equal(map.ctx.inferPointId('大慈寺的由来','wuhouci'),'dacisi');
   const h=harness(records);const r=await h.main({question:'支矶石街的名称由来',pointId:'wuhouci'});
   assert.equal(r.ok,true);assert.ok(r.evidenceIds.includes('ocr_test'),'records after page one are searched');
   assert.match(r.answer,/OCR原文件第101—109行/);assert.doesNotMatch(JSON.stringify(r),/待核|已复核|已核验/);assert.doesNotMatch(r.answer,/PDF第101/);
