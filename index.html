@@ -30,8 +30,8 @@
     <meta property="og:image" content="https://tuhuichengdu.cn/chengdu-map-original.jpg" />
 
     <!-- Built with scripts/build-home-assets.cjs; CloudBase loads asynchronously. -->
-    <link rel="stylesheet" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/home.bundle.css?v=b7d97db4ee12" />
-    <script defer fetchpriority="high" src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/home.bundle.js?v=799825d17ad0"></script>
+    <link rel="stylesheet" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/home.bundle.css?v=5bada35f204d" />
+    <script defer fetchpriority="high" src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/home.bundle.js?v=ed1fb99c9929"></script>
 
     <link rel="preload" as="fetch" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/points.json?v=20261028-history-paragraphs" crossorigin />
     <link rel="preload" as="font" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/media/fonts/chengdu-map-kai.woff" type="font/woff" crossorigin />
@@ -389,7 +389,7 @@
             </h2>
 
             <p>
-              不靠模型记忆猜成都。每次回答先查点位档案与文献片段，再标出书名、PDF 页码和待核实边界。
+              根据点位档案和文献记载回答，并列出出处。
             </p>
           </div>
 
@@ -829,9 +829,9 @@
             <div class="is-live"><dt data-archive-public-memory-count>—</dt><dd>已公开城市记忆</dd></div>
           </dl>
 
-          <p>其中21条文献片段已核验，2399条文字识别片段待核，另有4条项目记录。</p>
+          <p>其中包括2420条文献片段和4条项目记录。</p>
           <div class="archive-evidence-grades">
-            <span>证据等级（C含OCR待核）</span>
+            <span>证据等级</span>
             <b>A · <span data-archive-grade="A">20</span></b>
             <b>B · <span data-archive-grade="B">3</span></b>
             <b>C · <span data-archive-grade="C">2401</span></b>
@@ -920,11 +920,11 @@
 
         <ol class="ai-workflow-chain" aria-label="馆藏证据问答处理流程">
           <li><span>01</span><strong>馆藏原书</strong><small>公版看原页，在版权文献仅作引用</small></li>
-          <li><span>02</span><strong>文献分片</strong><small><span data-archive-fragment-count>2424</span>条知识片段，其中21条文献片段已核验</small></li>
+          <li><span>02</span><strong>文献分片</strong><small><span data-archive-fragment-count>2424</span>条知识片段</small></li>
           <li><span>03</span><strong>点位匹配</strong><small>关联六个核心点位</small></li>
           <li><span>04</span><strong>轻量检索</strong><small>按与问题的相关程度排列检索到的片段</small></li>
           <li><span>05</span><strong>模型组织</strong><small>GLM-4.7-Flash 经云函数安全中转</small></li>
-          <li><span>06</span><strong>证据分级</strong><small>A / B / C 与核验状态</small></li>
+          <li><span>06</span><strong>证据分级</strong><small>A / B / C</small></li>
           <li><span>07</span><strong>限制回答</strong><small>证据不足时明确拒绝定论</small></li>
         </ol>
 

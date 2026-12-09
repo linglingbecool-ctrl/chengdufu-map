@@ -18,7 +18,7 @@ function harness(records, cache = []) {
   records.push(ocr);
   const h=harness(records);const r=await h.main({question:'支矶石街的名称由来',pointId:'wuhouci'});
   assert.equal(r.ok,true);assert.ok(r.evidenceIds.includes('ocr_test'),'records after page one are searched');
-  assert.match(r.answer,/OCR原文件第101—109行/);assert.match(r.answer,/OCR待核/);assert.doesNotMatch(r.answer,/PDF第101/);
+  assert.match(r.answer,/OCR原文件第101—109行/);assert.doesNotMatch(JSON.stringify(r),/待核|已复核|已核验/);assert.doesNotMatch(r.answer,/PDF第101/);
   assert.match(r.evidenceSources[0].quote,/支矶石街的名称来自支矶石/);
   assert.ok(h.getPayload().evidence_records_json.some(x=>x.evidenceText.includes('来自支矶石')));
   const revision=(await h.ctx.loadCorpus()).revision;

@@ -26,6 +26,11 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/cloudbase.full.js*',route=>route.fulfill({contentType:'text/javascript',body:stub}));
  let pointsRequest;await page.route('**/points.json*',route=>{pointsRequest=route});
+ if (process.env.ASK_LOCAL_BUNDLE) {
+   for (const file of ['home.bundle.js','home.bundle.css']) {
+     await page.route('**/'+file+'*', route=>route.fulfill({path:file}));
+   }
+ }
  await page.goto(process.env.ASK_PREVIEW_URL || 'http://127.0.0.1:8775/',{waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:'02 问图 让馆藏证据与地图联动'}).click();
  await page.locator('#aiPointSelect').selectOption('wuhouci');
@@ -53,16 +58,17 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  await input.fill('武侯祠攻心联是谁写的？');await send.click();
  await latest.getByText('武侯祠攻心联由赵藩撰写。',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>window.__askTest.calls.at(-1).pointId),'wuhouci');
- // 原页入口仍可用。
- assert.ok(await latest.locator('[data-open-evidence]').count()>0);
+ // 有页码时显示页码。
+ assert.equal(await latest.locator('small.ai-answer-references').innerText(),'参考《成都街巷志》 · PDF第299—300页');
  await page.evaluate(()=>window.__askTest.mode='raw');
  await input.fill('请查找新增文献中的武侯祠');await send.click();
  await latest.getByRole('button',{name:'重试这一问'}).waitFor();
- assert.match(await latest.locator('.ai-answer-references').innerText(),/《成都街巷志》 · PDF第9页（右页）/);
+ assert.match(await latest.locator('.ai-answer-references').innerText(),/参考《成都街巷志》/);
  assert.equal(await latest.locator('.ai-answer-paragraph').count(),1);
  const rawText=await latest.innerText();
  assert.doesNotMatch(rawText,/OCR|证据 C|录入原文/);
- assert.match(rawText,/支矶石街原文节选/);
+ assert.match(rawText,/PDF第9页（右页）\s*“支矶石街原文节选。”/);
+ assert.doesNotMatch(rawText,/待核|已复核/);
  assert.equal(await latest.locator('[data-open-evidence]').count(),0);
  await input.fill('原文回退重试也保留草稿');await page.evaluate(()=>window.__askTest.mode='success');
  await latest.getByRole('button',{name:'重试这一问'}).click();

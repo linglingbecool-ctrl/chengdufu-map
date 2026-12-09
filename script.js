@@ -710,11 +710,11 @@ function renderPointEvidenceCards(
             <p>${escapeHtml(isInCopyright ? record.proves : record.excerpt)}</p>
             <div class="detail-source-card__footer">
               <span class="source-grade">
-                证据 ${escapeHtml(record.grade)} · ${escapeHtml(record.verification)}
+                证据 ${escapeHtml(record.grade)}
                 ${isInCopyright ? " · 合理引用" : isPublicDomain ? " · 公版原页" : ""}
               </span>
               <button type="button" data-open-evidence="${escapeHtml(record.id)}">
-                ${isInCopyright ? "查看引用式证据卡" : record.pages?.length ? "查看原页" : "查看核验记录"} ↗
+                ${isInCopyright ? "查看引用式证据卡" : record.pages?.length ? "查看原页" : "查看记录"} ↗
               </button>
             </div>
           </article>
@@ -4068,20 +4068,6 @@ function syncSceneOverlayBody() {
   );
 }
 
-function getEvidenceStatusLabel(record) {
-  const labels = {
-    visually_verified: "原页目视核验",
-    text_layer_verified: "文字层与原页复核",
-    project_note: "项目核验记录"
-  };
-
-  return (
-    labels[record.verificationCode] ||
-    record.verification ||
-    "待复核"
-  );
-}
-
 function renderEvidenceViewer(record) {
   const content =
     document.querySelector(
@@ -4136,7 +4122,7 @@ function renderEvidenceViewer(record) {
         </div>
         <div class="evidence-citation-statement">
           <span>内容转述</span>
-          <p>${escapeHtml(record.proves || "待进一步核验。")}</p>
+          <p>${escapeHtml(record.proves || "暂无说明。")}</p>
         </div>
         <p class="evidence-copyright-notice">本条依据当代出版物，依合理引用原则仅标注出处与要点转述，不展示原书影像。</p>
       </section>
@@ -4146,7 +4132,7 @@ function renderEvidenceViewer(record) {
         <img src="./media/optimized/chengdu-map-original.webp" alt="馆藏成都府图" loading="eager" decoding="async">
         <div>
           <span>RESEARCH NOTE</span>
-          <strong>此条为项目核验记录</strong>
+          <strong>此条为项目记录</strong>
           <p>${escapeHtml(record.note || "此记录用于标明证据边界，不冒充原书页证据。")}</p>
         </div>
       </section>
@@ -4176,7 +4162,6 @@ function renderEvidenceViewer(record) {
           <h3>${escapeHtml(record.title)}</h3>
           <p>${escapeHtml(record.pageLabel || "项目记录")}</p>
         </div>
-        <strong>${escapeHtml(getEvidenceStatusLabel(record))}</strong>
       </header>
 
       <dl class="evidence-bibliography">
@@ -4187,7 +4172,6 @@ function renderEvidenceViewer(record) {
         <div><dt>版次</dt><dd>${escapeHtml(record.editionStatement || record.edition || "待补录")}</dd></div>
         <div><dt>页码</dt><dd>${escapeHtml(record.pageLabel || "无PDF页码")}</dd></div>
         <div><dt>证据等级</dt><dd><span class="evidence-grade evidence-grade--${escapeHtml(String(record.grade || "C").toLowerCase())}">${escapeHtml(record.grade || "C")}</span></dd></div>
-        <div><dt>核验状态</dt><dd>${escapeHtml(getEvidenceStatusLabel(record))}</dd></div>
         <div><dt>呈现方式</dt><dd>${escapeHtml(sourceTypeLabel)}</dd></div>
       </dl>
 
@@ -4199,7 +4183,7 @@ function renderEvidenceViewer(record) {
         <section>
           <span>CAN PROVE</span>
           <h3>此材料能证明什么</h3>
-          <p>${escapeHtml(record.proves || "待进一步核验。")}</p>
+          <p>${escapeHtml(record.proves || "暂无说明。")}</p>
         </section>
         <section>
           <span>CANNOT PROVE</span>
@@ -4238,7 +4222,7 @@ function setEvidenceViewer(open, evidenceId = "") {
           ? "引用式证据卡"
           : record.sourceType === "public-domain"
             ? "文献原页"
-            : "核验记录";
+            : "记录";
     }
     viewer.hidden = false;
     viewer.setAttribute(

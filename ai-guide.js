@@ -168,7 +168,7 @@
     }
   ];
 
-  const sourceEvidenceQueues = new Map();
+
 
   let activePointId = "jiuyanqiao";
   let aiApp = null;
@@ -233,7 +233,7 @@
     return String(value ?? "")
       .replace(
         /review_status\s*[:：]?\s*needs_review/gi,
-        "仍需复核"
+        "尚无定论"
       )
       .replace(
         /review_status\s*[:：]?\s*needs_research/gi,
@@ -241,13 +241,13 @@
       )
       .replace(
         /verification_status\s*[:：]?\s*needs_review/gi,
-        "仍需复核"
+        "尚无定论"
       )
       .replace(
         /verification_status\s*[:：]?\s*needs_research/gi,
         "仍需补充研究"
       )
-      .replace(/\bneeds_review\b/gi, "仍需复核")
+      .replace(/\bneeds_review\b/gi, "尚无定论")
       .replace(/\bneeds_research\b/gi, "仍需补充研究");
   }
 
@@ -286,140 +286,38 @@
     };
   }
 
-  function normalizeSourceTitle(value) {
-    return String(value || "")
-      .replace(/<[^>]+>/g, "")
-      .replace(/&[^;]+;/g, "")
-      .replace(/[《》]/g, "")
-      .replace(/目录/g, "")
-      .replace(/馆藏/g, "")
-      .replace(/项目/g, "")
-      .replace(/[\s·]/g, "")
-      .trim();
-  }
-
-  function parsePageRange(value) {
-    const match = String(value || "")
-      .match(/PDF\s*第\s*(\d+)(?:\s*[—-]\s*(\d+))?\s*页/);
-
-    if (!match) return [];
-
-    const start = Number(match[1]);
-    const end = Number(match[2] || match[1]);
-
-    return Array.from(
-      { length: Math.max(1, end - start + 1) },
-      (_, index) => start + index
-    );
-  }
-
-  function resolveEvidenceRecord(source) {
-    if (/OCR原文件/.test(source.page)) return null;
-    const records = window.TUHUI_EVIDENCE?.records || [];
-    const sourceTitle = normalizeSourceTitle(source.title);
-    const pages = parsePageRange(`${source.title} ${source.page}`);
-
-    let candidates = records.filter((record) => {
-      const recordTitle = normalizeSourceTitle(record.title);
-
-      if (
-        sourceTitle.includes("古图") ||
-        sourceTitle.includes("点位记录")
-      ) {
-        return record.id === "jiuyanqiao_map_01";
-      }
-
-      if (
-        sourceTitle.includes("研究缺口") ||
-        sourceTitle.includes("无PDF页码")
-      ) {
-        return record.id === "hongpailou_project_gap_01";
-      }
-
-      if (!recordTitle || !sourceTitle) return false;
-
-      return (
-        recordTitle.includes(sourceTitle) ||
-        sourceTitle.includes(recordTitle)
-      );
-    });
-
-    if (pages.length) {
-      const pageMatched = candidates.filter((record) =>
-        pages.some((page) =>
-          Number(record.pageStart) <= page &&
-          Number(record.pageEnd || record.pageStart) >= page
-        )
-      );
-
-      candidates = pageMatched;
-    }
-
-    if (!candidates.length) return null;
-
-    const queueKey = `${activePointId}|${sourceTitle}|${pages.join("-")}`;
-    const used = sourceEvidenceQueues.get(queueKey) || 0;
-    const record = candidates[used % candidates.length];
-    sourceEvidenceQueues.set(queueKey, used + 1);
-
-    return record;
-  }
-
-  // ========================================================
-  // 回答渲染
-  // ========================================================
-
   function renderAnswer(text, evidenceSources = [], notice = "") {
-    sourceEvidenceQueues.clear();
     const paragraphs = [];
-    const references = [];
-    let activeReference = null;
+    const references = new Map();
     let section = "结论";
-    // 兼容已缓存及预置答案：正文保持一段，参考依据显示书目定位和一条短句。
+    // 兼容旧缓存，仅使用来源字段中的原文，不能把模型转述当作引文。
     for (const line of publicFacingText(text).split(/\r?\n/)) {
       const trimmed = line.trim();
       if (!trimmed) continue;
-      if (/^(结论|文献依据|证据等级|证据边界|OCR来源定位)/.test(trimmed)) {
+      if (/^(结论|文献依据|证据等级|证据边界|OCR来源定位)(?:[：:（]|$)/.test(trimmed)) {
         section = trimmed.replace(/[：:]$/, "");
-        continue;
-      }
-      if (section === "结论") paragraphs.push(trimmed.replace(/^[-•]\s*/, ""));
-      else if (section === "文献依据") {
+      } else if (section === "结论") {
+        paragraphs.push(trimmed.replace(/^[-•]\s*/, ""));
+      } else if (section === "文献依据") {
         const source = parseSourceHeader(trimmed);
-        if (source) {
-          activeReference = source;
-          references.push(source);
-        } else if (activeReference && !activeReference.quote && !/^证据\s+[ABC]\b/.test(trimmed)) {
-          activeReference.quote = trimmed;
-        }
+        if (!source) continue;
+        const book = source.title.match(/《[^》]+》/)?.[0] || (source.title.includes("古图") ? "《成都府图》" : "");
+        if (!book) continue;
+        const page = source.page.startsWith("PDF") ? source.page : "";
+        const label = page ? `${book} · ${page}` : book;
+        const origins = evidenceSources.filter(item => item.title === source.title && item.page === source.page);
+        const quote = origins.length === 1 ? origins[0].quote?.trim() : "";
+        if (!references.has(label) || quote) references.set(label, quote);
       }
     }
     let answer = notice || paragraphs.join(" ");
     if (answer.startsWith("当前仅返回馆藏原文依据")) {
-      answer = "本次暂未生成回答，下面是已检索到的参考资料，可稍后重试。";
+      answer = "暂时无法生成回答，请稍后重试。";
     }
     const html = [`<p class="ai-answer-paragraph">${inlineMarkup(escapeHtml(answer))}</p>`];
-    const seen = new Set();
-    const items = [];
-    for (const source of references) {
-      const origin = evidenceSources.find(item => item.title === source.title && item.page === source.page);
-      const rawTitle = origin?.title || source.title;
-      const book = rawTitle.match(/《[^》]+》/);
-      // 项目内部研究记录不是参考文献；古图题名仍可作为图像依据。
-      if (!book && !rawTitle.includes("古图")) continue;
-      const title = book ? book[0] : "馆藏《成都府图》";
-      const page = (origin?.page || source.page).match(/PDF\s*第\s*\d+(?:\s*[—-]\s*\d+)?\s*页(?:（[左右]页）)?/)?.[0]
-        || (book ? "页码待核" : "古图题名");
-      const label = `${title} · ${page}`;
-      if (seen.has(label)) continue;
-      seen.add(label);
-      const record = origin?.sourceType === "user-provided-ocr" ? null : resolveEvidenceRecord(source);
-      const quote = String(origin?.quote || source.quote || "").replace(/^…|…$/g, "").trim();
-      items.push(`<li>${record
-        ? `<button type="button" class="ai-reference-link" data-open-evidence="${escapeHtml(record.id)}">${escapeHtml(label)}</button>`
-        : escapeHtml(label)}${quote ? `<small>“${escapeHtml(quote)}”</small>` : ""}</li>`);
+    for (const [label, quote] of references) {
+      html.push(`<small class="ai-answer-references">参考${escapeHtml(label)}${quote ? `<br>“${escapeHtml(quote)}”` : ""}</small>`);
     }
-    if (items.length) html.push(`<div class="ai-answer-references"><h4>参考依据</h4><ul>${items.join("")}</ul></div>`);
     return html.join("");
   }
 
@@ -519,6 +417,7 @@
       `;
     }
 
+    time.hidden = Boolean(text);
     time.textContent = status;
 
     if (
@@ -534,7 +433,7 @@
       elements.messages.scrollTo({
         top: Math.max(0, messageTop - 8),
         behavior:
-          status === "已核对知识库"
+          status === "回答完成"
             ? "smooth"
             : "auto"
       });
@@ -888,7 +787,7 @@
     elements.sendButton.disabled = true;
     elements.input.disabled = true;
 
-    setStatus("查阅已核结果", "working");
+    setStatus("查阅资料", "working");
 
     elements.messages
       .querySelectorAll(".is-latest-question, .is-latest-answer")
@@ -898,30 +797,21 @@
 
     const userArticle = addMessage("user", demo.question);
     const assistantArticle = addMessage("assistant", "", {
-      status: "已核结果调取中"
+      status: "查阅中"
     });
 
     userArticle.classList.add("is-latest-question");
     assistantArticle.classList.add("is-latest-answer", "is-demo-answer");
     elements.messages.classList.add("has-answer-focus");
 
-    updateAssistantMessage(assistantArticle, "", "已核结果调取中");
+    updateAssistantMessage(assistantArticle, "", "查阅中");
 
 
-    updateAssistantMessage(assistantArticle, demo.answer, "已核验答案");
+    updateAssistantMessage(assistantArticle, demo.answer, "馆藏问答");
 
-    const meta = document.createElement("div");
-    meta.className = "ai-demo-result-note";
-    assistantArticle.dataset.answerRoute =
-      demo.decision || "preset-verified";
-    meta.innerHTML = `
-      <strong>预置核验结果${demo.decision === "insufficient-evidence" ? " · 证据不足" : ""}</strong>
-      <span>本答案已经预先核对，非本次实时生成。</span>
-    `;
-    assistantArticle.querySelector(".ai-message-body")?.appendChild(meta);
-
+    assistantArticle.dataset.answerRoute = demo.decision || "preset-verified";
     appendConversationPair(demo.question, demo.answer);
-    setStatus("已核验答案 · 来源可复核", "ready");
+    setStatus("回答完成", "ready");
 
     busy = false;
     elements.sendButton.disabled = false;
@@ -1085,7 +975,7 @@
         assistantArticle,
         answer,
         result.route === "verified-cache"
-          ? "馆员已核验"
+          ? "馆藏问答"
           : result.route === "insufficient-evidence"
             ? "相关证据不足"
             : result.route === "out-of-scope"
@@ -1111,7 +1001,7 @@
             : result.route === "raw-evidence"
               ? "模型暂不可用 · 已返回馆藏依据"
               : result.route === "verified-cache"
-                ? "馆员核验结果已返回"
+                ? "回答完成"
                 : "实时检索生成完成",
         result.route === "out-of-scope"
           ? "error"
