@@ -7659,7 +7659,8 @@ body.scene-overlay-open {
     min-height: 48px;
   }
   .map-hub[data-map-mode="memory"] :is(.map-ai-drawer, .detail-kicker),
-  .map-hub[data-map-mode="memory"] .point-card--compact > :not(.detail-memory-link) {
+  .map-hub[data-map-mode="memory"] .point-card--compact > :not(.detail-memory-link, [data-memory-button]),
+  .map-hub[data-map-mode="memory"]:has(> .mobile-memory-entry:not(:disabled)) .point-card--compact > [data-memory-button] {
     display: none;
   }
   .map-hub[data-map-mode="memory"] .detail-panel {

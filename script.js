@@ -1433,6 +1433,23 @@ function initMapHubShell() {
 
   mapHubInitialized = true;
 
+  // 旧首页没有独立投稿按钮。复用现有按钮或补在模式选项之后，
+  // 避免首页 HTML 与资源版本不一致时只剩地图。
+  const rail = mapHubElements.hub.querySelector(".map-entry-rail");
+  const memoryEntry = document.getElementById("mobileMemoryButton") || document.createElement("button");
+  if (!memoryEntry.isConnected) {
+    memoryEntry.id = "mobileMemoryButton";
+    memoryEntry.className = "memory-btn mobile-memory-entry";
+    memoryEntry.type = "button";
+    memoryEntry.textContent = "留下我的城市记忆";
+    memoryEntry.setAttribute("aria-haspopup", "dialog");
+    memoryEntry.setAttribute("aria-controls", "contributionModal");
+    rail.after(memoryEntry);
+  }
+  memoryEntry.disabled = true;
+  memoryEntry.onclick = () => openContributionModal(allPoints.find(point => point.id === activeMapPointId));
+
+
   mapHubElements.caption =
     document.querySelector(
       "#mapModeCaption"
@@ -1547,9 +1564,8 @@ function initMapHubShell() {
           () => {
             setMapHubMode(button.dataset.mapMode);
             if (button.dataset.mapMode === "memory" && matchMedia("(max-width: 860px)").matches) {
-              const entry = document.querySelector("#mobileMemoryButton");
-              if (entry.getBoundingClientRect().bottom > window.innerHeight - 16) {
-                entry.scrollIntoView({block: "center", behavior: "instant"});
+              if (memoryEntry.getBoundingClientRect().bottom > window.innerHeight - 16) {
+                memoryEntry.scrollIntoView({block: "center", behavior: "instant"});
               }
             }
           }
@@ -1684,7 +1700,7 @@ function initMapHubShell() {
   );
 
   setMapHubMode(
-    "explore",
+    new URLSearchParams(location.search).get("mode") === "memory" ? "memory" : "explore",
     {
       notifyAi: false
     }
@@ -7534,10 +7550,7 @@ async function init() {
       await loadPoints();
 
     const mobileMemory = document.querySelector("#mobileMemoryButton");
-    if (mobileMemory) {
-      mobileMemory.onclick = () => openContributionModal(allPoints.find(point => point.id === activeMapPointId));
-      mobileMemory.disabled = false;
-    }
+    mobileMemory.disabled = false;
     if (heroContribute) {
       heroContribute.onclick = () => openContributionModal(null);
       heroContribute.disabled = false;
@@ -7594,10 +7607,12 @@ async function init() {
   }
 
   catch (error) {
-    if (heroContribute && heroContribute.disabled) {
-      heroContribute.textContent = "重新加载投稿地点";
-      heroContribute.onclick = () => location.reload();
-      heroContribute.disabled = false;
+    for (const entry of [heroContribute, document.getElementById("mobileMemoryButton")]) {
+      if (entry?.disabled) {
+        entry.textContent = "重新加载投稿地点";
+        entry.onclick = () => location.reload();
+        entry.disabled = false;
+      }
     }
     detailEl.innerHTML = `
       <p

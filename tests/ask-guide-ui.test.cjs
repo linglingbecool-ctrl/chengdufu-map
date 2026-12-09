@@ -161,6 +161,27 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  await page.locator('#walkNext').click();
  assert.match(await page.locator('#walkProgressLabel').innerText(),/2\s*\/\s*6/);
  await page.locator('[data-close-citywalk]').click();
+ // 缓存的首页可能没有新入口。保留其余标记，验证初始化能修复并打开表单。
+ const oldPage=await browser.newPage({viewport:{width:440,height:900},isMobile:true,hasTouch:true});
+ const legacyUrl=new URL(process.env.ASK_PREVIEW_URL || 'http://127.0.0.1:8775/');
+ legacyUrl.searchParams.set('mode','memory');
+ legacyUrl.hash='mapHub';
+ await oldPage.route('**/*',async route=>{
+   const request=route.request();
+   if(request.isNavigationRequest()){
+     const html=require('node:fs').readFileSync('index.html','utf8').replace(/<button[^>]*id="mobileMemoryButton"[^>]*>[^<]*<\/button>/,'');
+     return route.fulfill({contentType:'text/html',body:html});
+   }
+   const asset=new URL(request.url()).pathname.split('/').pop();
+   if(['home.bundle.css','home.bundle.js','points.json'].includes(asset))return route.fulfill({path:asset});
+   if(asset==='cloudbase.full.js')return route.fulfill({contentType:'text/javascript',body:stub});
+   return route.abort();
+ });
+ await oldPage.goto(legacyUrl.href,{waitUntil:'domcontentloaded'});
+ const restored=oldPage.getByRole('button',{name:'留下我的城市记忆',exact:true});
+ await restored.tap();
+ assert.equal(await oldPage.locator('#contributionPlace').inputValue(),'jiuyanqiao');
+ await oldPage.close();
  assert.deepEqual(errors,[]);
  console.log('PASS: real UI init, IME, 6 failure paths, retry/draft preservation, queue/context, 3 viewports');
  }finally{await browser.close()}
