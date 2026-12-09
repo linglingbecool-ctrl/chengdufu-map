@@ -61,8 +61,11 @@ function result(name,data,admin){
     await mine.goto(url);
     await mine.evaluate(()=>{
       ensureMyMemoryPanel();document.querySelector('#myMemoryPanel').hidden=false;
-      myContributionData={items:['a','b'].map(id=>({id,status:'approved',pointName:'九眼桥',originalContent:'投稿'+id})),receivedCounts:{a:21,b:0}};
+      myContributionData={items:['a','b'].map(id=>({id,status:'approved',pointName:'九眼桥',originalContent:'投稿'+id})),sentCount:2,receivedCounts:{a:21,b:0}};
       cloudApp={callFunction:async({name,data})=>{
+        if(name==='getMyContributions'&&data.view==='sentComments')return {result:{ok:true,items:[data.cursor?{text:'原帖撤下的留言',createdAt:1000}:{id:'sent1',memoryId:'post2',pointName:'九眼桥',excerpt:'第二篇文章',text:'<i>我写的评论</i>',createdAt:2000}],nextCursor:data.cursor?null:'next'}};
+        if(name==='getPublicMemories')return {result:{ok:true,memories:[{id:'post2',status:'approved',pointName:'九眼桥',originalContent:'第二篇文章',pointId:'jiuyanqiao'}]}};
+        if(name==='memoryComments')return {result:{ok:true,items:[]}};
         if(name!=='getMyContributions'||data.view!=='receivedComments'||data.memoryId!=='a')throw Error('留言对应的帖子有误');
         return {result:{ok:true,items:[{id:data.cursor||'first',nickname:'访客',text:data.cursor?'较早的留言':'<b>读者的留言</b>',createdAt:1000}],nextCursor:data.cursor?null:'second'}};
       }};
@@ -80,10 +83,39 @@ function result(name,data,admin){
       await post.getByRole('button',{name:'查看更多留言'}).click();await post.getByText('较早的留言').waitFor();
       assert.equal(await post.locator('.memory-comment').count(),2);assert(await post.evaluate(e=>e.scrollWidth<=e.clientWidth));
     }
+    await mine.evaluate(()=>{cloudReady=true;});
+    for(const width of [390,1440]){
+      await mine.setViewportSize({width,height:844});
+      await mine.getByRole('button',{name:/2.*我发出的留言/}).click();
+      const sent=mine.locator('[data-sent-comments]');
+      await sent.getByText('<i>我写的评论</i>',{exact:true}).waitFor();
+      assert.equal(await sent.locator('i').count(),0);
+      await sent.getByRole('button',{name:'查看更多留言'}).click();await sent.getByText('原帖已不可用').waitFor();
+      assert.equal(await sent.locator('[data-sent-post]').count(),1);
+      await sent.getByRole('button',{name:'查看原帖'}).click();
+      await mine.locator('#publicMemoryPanelContent').getByText('第二篇文章',{exact:true}).first().waitFor();
+      await mine.getByRole('button',{name:'← 返回我的留言'}).click();
+      assert(await sent.isVisible());assert.equal(await sent.locator('article').count(),2);
+    }
+    await mine.locator('[data-my-filter="received"]').click();
     await mine.evaluate(()=>{myContributionData.receivedCounts=null;renderMyMemoryPanel();});
     await mine.locator('[data-retry-my-memory]').waitFor();
     await mine.evaluate(()=>{myContributionData.receivedCounts={a:0,b:0};renderMyMemoryPanel();});
     await mine.getByText('还没有收到留言。').waitFor();
+    // One native file selection per slot, three files total, replacement/removal before any upload.
+    await mine.evaluate(()=>{closeMyMemoryPanel();return openContributionModal(allPoints[0]);});
+    const imageInput=mine.locator('#contributionImages');
+    assert.equal(await imageInput.getAttribute('multiple'),null);
+    for(const [slot,name] of [[2,'c.png'],[0,'a.png'],[1,'b.png'],[1,'replacement.png']]){
+      const chosen=mine.waitForEvent('filechooser');
+      await mine.locator(`[data-photo-slot="${slot}"]`).click();
+      const chooser=await chosen;assert.equal(chooser.isMultiple(),false);
+      await chooser.setFiles({name,mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64')});
+    }
+    assert.deepEqual(await mine.evaluate(()=>getSelectedImages().map(f=>f.name)),['a.png','replacement.png','c.png']);
+    await mine.getByText('已选满 3 张，可点击照片更换。').waitFor();
+    await mine.locator('[data-remove-photo="0"]').click();
+    assert.equal(await mine.evaluate(()=>getSelectedImages().length),2);
     await mine.close();
     console.log('PASS: personal received-comments filter, per-post counts, pagination, empty/error states, desktop/mobile.');
     const entry=page.locator('[data-public-comments="p"]');

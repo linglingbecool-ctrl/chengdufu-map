@@ -64,6 +64,7 @@ global.document = { createElement() {
   const nodes = Object.fromEntries(["#contributionPreview","#contributionStatus","#contributionImages","#contributionImageStatus"].map(id => [id,{textContent:"",innerHTML:"",classList:{remove(){},add(){},toggle(){}},setCustomValidity(value){this.validity=value;}}]));
   nodes["#contributionImages"].files=[{ name:"huge.jpg",type:"image/jpeg",size:21*MB }];
   nodes["#contributionImages"].value="selected-photo";
+  nodes["#contributionImages"].dataset={slot:"1"};
   const sel = vm.createContext({document:{querySelector:id=>nodes[id]},window:{tuhuiImages:images},clearPreviewUrls(){},Array,Error,selectedContributionFiles:[small]});
   vm.runInContext(selection,sel);
   let renders=0,saves=0;
@@ -76,16 +77,21 @@ global.document = { createElement() {
   input.files=[photo("image/jpeg","two.jpg")];sel.handleImageSelection();
   assert.equal(sel.selectedContributionFiles.length,2);
   input.files=[];sel.handleImageSelection();assert.equal(sel.selectedContributionFiles.length,2);
+  input.dataset.slot="2";
   input.files=[sel.selectedContributionFiles[1]];sel.handleImageSelection();assert.equal(sel.selectedContributionFiles.length,2);
   input.files=[photo("image/jpeg","three.jpg")];sel.handleImageSelection();assert.equal(sel.selectedContributionFiles.length,3);
+  input.dataset.slot="3";
   input.files=[photo("image/jpeg","four.jpg")];sel.handleImageSelection();assert.equal(sel.selectedContributionFiles.length,3);
-  assert.match(nodes["#contributionImageStatus"].textContent,/最多选择3/);
+  assert.match(nodes["#contributionImageStatus"].textContent,/最多 3 张/);
+  input.dataset.slot="1";input.files=[small,small];sel.handleImageSelection();assert.equal(sel.selectedContributionFiles[1].name,"two.jpg");
+  input.files=[photo("image/jpeg","replace.jpg")];sel.handleImageSelection();assert.equal(sel.selectedContributionFiles[1].name,"replace.jpg");
   assert.equal(renders,3);assert.equal(saves,3);
 
   const source = script.slice(script.indexOf("async function uploadContributionImages("),script.indexOf("async function triggerContributionProcessing("));
   let uploads=0;
   const context=vm.createContext({window:{tuhuiImages:images},cloudApp:{async uploadFile(){uploads++;return {fileID:"cloud://test"};}},setContributionImageStatus(){},getFileExtension:()=>"jpg",createRandomId:()=>"test",Date,Error});
   vm.runInContext(source,context);
+  await assert.rejects(context.uploadContributionImages({id:"test"},[small,small,small,small],{}),/最多选择3/);assert.equal(uploads,0);
   await assert.rejects(context.uploadContributionImages({id:"test"},[small,photo("image/jpeg","fake.jpg",Buffer.from("bad"))],{}),/不是支持/);
   assert.equal(uploads,0); // A bad later photo cannot trigger partial uploads.
   const status={};

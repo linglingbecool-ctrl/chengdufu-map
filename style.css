@@ -7489,6 +7489,8 @@ body.scene-overlay-open {
 .my-received-comments summary{color:#315c53;cursor:pointer;padding:10px 0;min-height:44px;box-sizing:border-box}
 .my-received-comments [role=status]:empty{display:none}
 .my-received-comments button[hidden]{display:none}
+[data-sent-comments] [data-personal-list]{display:grid;gap:12px}
+.my-sent-excerpt{color:var(--ink-soft);font-size:.85rem}
 .my-received-empty{font-size:.85rem;color:#675f51;margin:8px 0}
 .my-memory-photos{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .my-memory-photos button{width:100px;height:100px;padding:0;border:0;border-radius:7px;overflow:hidden;cursor:pointer}
@@ -7534,7 +7536,7 @@ body.scene-overlay-open {
 #memoryFinalPreview p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
 #memoryCoverPreview{max-width:150px;margin:12px 0}#memoryCoverPreview .memory-post-cover{aspect-ratio:4/3;border-radius:7px}
 #memoryCoverOptions>small{font-size:.74rem;color:#817869}
-.contribution-preview figure{position:relative;min-width:0}.contribution-preview figure>button{position:absolute;top:3px;right:3px;width:32px;height:32px;background:#fffaf1;border:1px solid #ad9984;border-radius:50%;color:#783a28;font-size:20px;cursor:pointer}
+.contribution-preview figure{position:relative;min-width:0}.contribution-preview figure>.photo-remove{position:absolute;top:3px;right:3px;width:32px;height:32px;background:#fffaf1;border:1px solid #ad9984;border-radius:50%;color:#783a28;font-size:20px;cursor:pointer}
 .contribution-preview figcaption{overflow-wrap:anywhere;font-size:.7rem}
 .contribution-actions-row{position:sticky;bottom:-30px;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:16px 0 12px;background:#faf3e6;border-top:1px solid #e0d6c3;margin-top:18px;z-index:2}
 .contribution-actions-row .btn{padding:10px 14px;min-height:44px;font-size:.83rem}
@@ -7682,3 +7684,12 @@ body.scene-overlay-open {
   background: none;
   box-shadow: none;
 }
+
+.contribution-photo-field{border:0;padding:0;margin:0 0 16px;min-width:0}
+.contribution-photo-field legend{padding:0;font-weight:600}
+#contributionPreview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+#contributionPreview figure{margin:0}
+#contributionPreview .photo-slot{display:block;width:100%;height:76px;text-align:center;padding:0;overflow:hidden;border:1px dashed #998b72;border-radius:6px;background:#fffaf1;color:#365d50;font:inherit;cursor:pointer}
+#contributionPreview .photo-slot img{width:100%;height:100%;object-fit:cover;display:block}
+#contributionPreview .photo-slot:focus-visible{outline:3px solid #315c53;outline-offset:2px}
+#contributionPreview .photo-remove{min-width:36px;min-height:36px}

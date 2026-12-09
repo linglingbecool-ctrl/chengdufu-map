@@ -74,28 +74,34 @@
     };
     void load();
   }
-  function mountReceived(details,app){
-    const current=epoch, list=details.querySelector("[data-received-list]"), more=details.querySelector("button"), status=details.querySelector("[role=status]");
+  function sentCommentHtml(c){
+    const original=c.memoryId ? `<button class="memory-post-comment-link" type="button" data-sent-post="${esc(c.memoryId)}">查看原帖</button>` : "";
+    return `<article class="my-footprint-card memory-comment"><header><strong>${esc(c.pointName||"原帖已不可用")}</strong><time>${esc(date(c.createdAt))}</time></header>
+      <p>${esc(c.text)}</p>${original ? `<p class="my-sent-excerpt">原帖 · ${esc(c.excerpt||"影像记忆")}</p>${original}` : ""}</article>`;
+  }
+  function mountPersonal(section,app){
+    const sent=section.hasAttribute("data-sent-comments"), current=epoch;
+    const list=section.querySelector("[data-personal-list]"), more=section.querySelector("button"), status=section.querySelector("[role=status]");
     let loaded=false, busy=false, cursor="";
     async function load(){
       if(busy)return;
       busy=true;more.disabled=true;status.textContent="正在读取留言…";
       try{
-        const response=await app.callFunction({name:"getMyContributions",data:{view:"receivedComments",memoryId:details.dataset.receivedFor,cursor},parse:true});
+        const response=await app.callFunction({name:"getMyContributions",data:{view:sent?"sentComments":"receivedComments",memoryId:section.dataset.receivedFor,cursor},parse:true});
         let result=response?.result??response;if(typeof result==="string")result=JSON.parse(result);
         if(!result?.ok||!Array.isArray(result.items))throw Error(result?.message||"留言暂时无法读取。");
-        if(current!==epoch||!details.isConnected)return;
-        list.insertAdjacentHTML("beforeend",result.items.map(commentHtml).join(""));
+        if(current!==epoch||!section.isConnected)return;
+        list.insertAdjacentHTML("beforeend",result.items.map(sent?sentCommentHtml:commentHtml).join(""));
         loaded=true;cursor=result.nextCursor||"";
-        status.textContent=list.childElementCount?"":"暂无留言";
+        status.textContent=list.childElementCount?"":sent?"还没有发出留言。":"暂无留言";
         more.textContent="查看更多留言";more.hidden=!cursor;
       }catch(e){
-        if(current!==epoch||!details.isConnected)return;
+        if(current!==epoch||!section.isConnected)return;
         status.textContent=e.message||"留言暂时无法读取。";more.textContent="重试";more.hidden=false;
       }finally{busy=false;more.disabled=false;}
     }
-    details.ontoggle=()=>{if(details.open&&!loaded)void load();};
     more.onclick=load;
+    if(sent)void load();else section.ontoggle=()=>{if(section.open&&!loaded)void load();};
   }
   function mountAdmin(section,app){
     if(!section||section.dataset.mounted)return;section.dataset.mounted="true";
@@ -172,5 +178,5 @@
     section.addEventListener("toggle",()=>{if(section.open&&!loaded)void load();});
     if(section.open)void load();
   }
-  window.tuhuiComments={markup,mount,mountAdmin,mountReceived};
+  window.tuhuiComments={markup,mount,mountAdmin,mountPersonal};
 })();

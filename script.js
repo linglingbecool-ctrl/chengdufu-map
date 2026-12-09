@@ -1978,7 +1978,7 @@ async function loadMyContributions() {
           name:
             "getMyContributions",
 
-          data: { includeReceivedCounts },
+          data: { includeReceivedCounts, includeSentCount: includeReceivedCounts },
 
           parse: true
         });
@@ -2004,6 +2004,8 @@ async function loadMyContributions() {
     // A background homepage read can finish after a newer open-panel read.
     if (!includeReceivedCounts && myContributionData?.receivedCounts !== undefined)
       result.receivedCounts = myContributionData.receivedCounts;
+    if (!includeReceivedCounts && myContributionData?.sentCount !== undefined)
+      result.sentCount = myContributionData.sentCount;
     myContributionData =
       result;
 
@@ -2021,8 +2023,10 @@ async function loadMyContributions() {
   }
 
   catch (error) {
-    if (includeReceivedCounts && epoch === personalReadEpoch && myContributionData)
+    if (includeReceivedCounts && epoch === personalReadEpoch && myContributionData) {
+      myContributionData.sentCount = null;
       myContributionData.receivedCounts = null;
+    }
     console.warn(
       "我的城市记忆暂未加载：",
       error
@@ -2663,8 +2667,10 @@ function renderMyMemoryPanel() {
   const received = myContributionData.receivedCounts;
   const receivedTotal = received ? Object.values(received).reduce((sum, n) => sum + n, 0) : null;
   const filteredItems = (myMemoryFilter === "liked" ? likedItems : items).filter(item => myMemoryFilter === "all" || myMemoryFilter === "liked" || (myMemoryFilter === "received" ? received?.[item.id] > 0 : myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
-  const footprintsHtml =
-    filteredItems.length
+  const sent = myMemoryFilter === "sent";
+  const footprintsHtml = sent
+    ? '<div data-sent-comments><div data-personal-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></div>'
+    : filteredItems.length
       ? filteredItems
           .map(
             (item, index) => {
@@ -2690,7 +2696,7 @@ function renderMyMemoryPanel() {
                   ${memoryDisplayText(item) ? `<section class="my-footprint-text"><p>${escapeHtml(memoryDisplayText(item))}</p></section>` : ""}
                   ${myMemoryFilter !== "liked" && Number.isSafeInteger(received?.[item.id]) ? received[item.id] > 0 ?
                     `<details class="my-received-comments" data-received-for="${escapeHtml(item.id)}"><summary>收到 ${received[item.id]} 条留言</summary>
-                      <div data-received-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></details>` :
+                      <div data-personal-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></details>` :
                     '<p class="my-received-empty">暂无留言</p>' : ""}
                   ${myMemoryFilter !== "liked" && ["pending", "processing", "approved"].includes(item.status) ? `<button type="button" class="btn ghost" data-my-postcard="${index}">生成照片</button>` : ""}
 
@@ -2797,10 +2803,10 @@ function renderMyMemoryPanel() {
     </section>
 
     <div class="my-memory-stats" role="group" aria-label="筛选我的记忆">
-      ${[["all", "留下记忆", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
+      ${[["all", "留下记忆", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["sent", "我发出的留言", myContributionData.sentCount ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
     </div>
     <section
-      class="my-memory-section" ${myMemoryFilter === "received" ? "hidden" : ""}
+      class="my-memory-section" ${sent || myMemoryFilter === "received" ? "hidden" : ""}
     >
       <div
         class="my-memory-section__head"
@@ -2846,16 +2852,16 @@ function renderMyMemoryPanel() {
           <p
             class="section-label"
           >
-            ${myMemoryFilter === "received" ? "Comments" : "My Footprints"}
+            ${sent || myMemoryFilter === "received" ? "Comments" : "My Footprints"}
           </p>
 
           <h3>
-            ${myMemoryFilter === "received" ? "收到留言的投稿" : "我的足迹"}
+            ${sent ? "我发出的留言" : myMemoryFilter === "received" ? "收到留言的投稿" : "我的足迹"}
           </h3>
         </div>
 
         <span>
-          共 ${filteredItems.length} 份
+          ${sent ? "" : `共 ${filteredItems.length} 份`}
         </span>
       </div>
 
@@ -2868,7 +2874,14 @@ function renderMyMemoryPanel() {
   `;
   const retry = contentElement.querySelector("[data-retry-my-memory]");
   if (retry) retry.onclick = openMyMemoryPanel;
-  contentElement.querySelectorAll("[data-received-for]").forEach(details => window.tuhuiComments.mountReceived(details, cloudApp));
+  contentElement.querySelectorAll("[data-received-for], [data-sent-comments]").forEach(section => window.tuhuiComments.mountPersonal(section, cloudApp));
+  const sentList = contentElement.querySelector("[data-sent-comments]");
+  if (sentList) sentList.onclick = event => {
+    const button = event.target.closest("[data-sent-post]");
+    if (!button) return;
+    closeMyMemoryPanel();
+    void openPublicMemoryPanel(null, button, button.dataset.sentPost);
+  };
   contentElement.querySelectorAll("[data-my-postcard]").forEach(button => button.onclick = () => {
     const item = filteredItems[Number(button.dataset.myPostcard)];
     if (item) openMemoryPostcard(item);
@@ -3356,12 +3369,14 @@ function ensurePublicMemoryPanel() {
       return;
     }
     if (event.target.closest("[data-public-back]")) {
-      renderPublicFeed(publicArchiveSelectedPlace, true);
+      if (publicArchiveReturnFocus?.hasAttribute("data-sent-post")) closePublicMemoryPanel();
+      else renderPublicFeed(publicArchiveSelectedPlace, true);
       return;
     }
     const button = event.target.closest("[data-public-map-point]");
     const point = allPoints.find(item => item.id === button?.dataset.publicMapPoint);
     if (!point) return;
+    publicArchiveReturnFocus = null;
     closePublicMemoryPanel();
     setMapHubMode("explore");
     focusMapPoint(point);
@@ -3561,7 +3576,7 @@ async function loadPublicMemoryImages() {
   }
 }
 
-async function openPublicMemoryPanel(point, trigger) {
+async function openPublicMemoryPanel(point, trigger, postId = "") {
   ensurePublicMemoryPanel();
   const token = ++publicArchiveViewToken;
   const panel = document.querySelector("#publicMemoryPanel");
@@ -3578,10 +3593,21 @@ async function openPublicMemoryPanel(point, trigger) {
   panel.hidden = false;
   document.body.classList.add("modal-open");
   panel.querySelector(".public-memory-panel__close").focus();
-  if (await loadApprovedMemories() && allPoints.length) renderMarkers(allPoints);
+  const loaded = await loadApprovedMemories();
+  if (loaded && allPoints.length) renderMarkers(allPoints);
   if (token !== publicArchiveViewToken || panel.hidden) return;
   publicArchivePlaces = collectPublicMemoryPlaces();
-  if (point && publicArchivePlaces.has(`id:${point.id}`)) showPublicMemoryPlace(`id:${point.id}`);
+  const back = panel.querySelector("[data-public-back]");
+  back.textContent = postId ? "← 返回我的留言" : "← 返回帖子";
+  if (postId) {
+    if (loaded && findPublicMemory(postId)) showPublicMemoryPost(postId);
+    else {
+      panel.querySelector(".public-feed-controls").hidden = true;
+      back.hidden = false;
+      content.textContent = loaded ? "原帖已不可用。" : "原帖暂时无法读取，请返回后重试。";
+      back.focus();
+    }
+  } else if (point && publicArchivePlaces.has(`id:${point.id}`)) showPublicMemoryPlace(`id:${point.id}`);
   else renderPublicMemoryPlaces();
   void loadPublicMemoryImages();
 }
@@ -3611,8 +3637,12 @@ function closePublicMemoryPanel() {
       "modal-open"
     );
 
-  publicArchiveReturnFocus
-    ?.focus();
+  const personal = publicArchiveReturnFocus?.closest("#myMemoryPanel");
+  if (personal?.isConnected) {
+    personal.hidden = false;
+    document.body.classList.add("modal-open");
+  }
+  publicArchiveReturnFocus?.focus();
 
   publicArchiveReturnFocus =
     null;
@@ -6402,8 +6432,14 @@ function ensureContributionModal() {
         <p class="memory-step-progress" id="contributionStepProgress" aria-live="polite"></p>
         <section class="memory-wizard-step" data-memory-step="0" hidden><h3 tabindex="-1">写记忆、选地点和照片</h3>
           <label class="contribution-field"><span>记忆发生的地点</span><select id="contributionPlace" required></select></label>
-          <label class="contribution-field"><span>添加真实照片（可多次选择，最多3张）</span><input id="contributionImages" type="file" accept="image/*,.heic,.heif" multiple aria-describedby="contributionImageHelp contributionImageStatus"><small id="contributionImageHelp">每张最多20MB，上传前自动处理较大照片；不支持的格式会提示重选。</small></label>
-          <p id="contributionImageStatus" class="contribution-status" role="status"></p><div class="contribution-preview" id="contributionPreview"></div>
+          <fieldset class="contribution-photo-field"><legend>添加照片（最多 3 张）</legend>
+            <input id="contributionImages" type="file" accept="image/*,.heic,.heif" hidden>
+            <div class="contribution-preview" id="contributionPreview">
+              ${[0,1,2].map(i=>`<figure><button type="button" class="photo-slot" data-photo-slot="${i}" aria-describedby="contributionImageHelp"><span>＋ 照片 ${i+1}</span></button><button type="button" class="photo-remove" data-remove-photo="${i}" aria-label="删除第 ${i+1} 张照片" hidden>×</button></figure>`).join("")}
+            </div>
+            <small id="contributionImageHelp">每格选一张，每张最多 20 MB。</small>
+            <p id="contributionImageStatus" class="contribution-status" role="status"></p>
+          </fieldset>
           <label class="contribution-field"><span id="contributionContentLabel">我的原始记忆（必填）</span><textarea id="contributionContent" rows="6" maxlength="1200" required aria-describedby="contributionContentHelp" placeholder="那年，和谁一起，发生了什么……"></textarea><small id="contributionContentHelp" hidden>请用一两句话介绍照片拍摄的地点、时间或画面内容。</small><small>原文单独保留，整理稿不会覆盖它。</small></label>
           <div id="memoryCoverOptions"><p>不传照片，文字会自动生成封面图。</p><div id="memoryCoverPreview"></div></div>
           <h4>表达偏好</h4>
@@ -6496,14 +6532,18 @@ function ensureContributionModal() {
       }
     );
 
-  modal
-    .querySelector(
-      "#contributionImages"
-    )
-    .addEventListener(
-      "change",
-      handleImageSelection
-    );
+  const imageInput = modal.querySelector("#contributionImages");
+  imageInput.addEventListener("change",handleImageSelection);
+  modal.querySelector("#contributionPreview").addEventListener("click", event=>{
+    const picker = event.target.closest("[data-photo-slot]");
+    if (picker) { imageInput.dataset.slot = picker.dataset.photoSlot; imageInput.click(); return; }
+    const remove = event.target.closest("[data-remove-photo]");
+    if (!remove) return;
+    const slot = Number(remove.dataset.removePhoto);
+    delete selectedContributionFiles[slot];
+    renderSelectedMemoryImages();saveContributionDraft();
+    modal.querySelector(`[data-photo-slot="${slot}"]`).focus();
+  });
 
   modal
     .querySelectorAll(
@@ -6687,7 +6727,7 @@ function saveContributionDraft() {
   if (!modal || modal.hidden || modal.querySelector("#contributionForm").hidden) return;
   syncMemoryCover();
   if (!contributionDraftKey) return;
-  const data={pointId:activeContributionPoint?.id || "",style:selectedWritingStyle,draft:currentRewriteDraft,accepted:currentRewriteAccepted,meta:currentRewriteMeta,photoCount:selectedContributionFiles.length};
+  const data={pointId:activeContributionPoint?.id || "",style:selectedWritingStyle,draft:currentRewriteDraft,accepted:currentRewriteAccepted,meta:currentRewriteMeta,photoCount:getSelectedImages().length};
   for(const id of ["contributionContent","contributionTime","contributionContact","contributionMemoryType","contributionWritingIntent"]) data[id]=modal.querySelector(`#${id}`).value;
   try {
     localStorage.setItem(contributionDraftKey, JSON.stringify(data));
@@ -6698,7 +6738,7 @@ function syncMemoryCover() {
   const modal=document.querySelector("#contributionModal");
   const content=currentRewriteAccepted && currentRewriteDraft ? currentRewriteDraft : modal.querySelector("#contributionContent").value;
   modal.querySelector("#contributionPointName").textContent=activeContributionPoint ? `记忆地点：${pointPickerName(activeContributionPoint)}` : "选择记忆发生的地点";
-  const hasPhotos = selectedContributionFiles.length > 0;
+  const hasPhotos = getSelectedImages().length > 0;
   modal.querySelector("#contributionContentLabel").textContent = hasPhotos ? "图片说明（必填）" : "我的原始记忆（必填）";
   modal.querySelector("#contributionContentHelp").hidden = !hasPhotos;
   modal.querySelector("#contributionContent").placeholder = hasPhotos
@@ -6743,7 +6783,7 @@ function showMemoryStep(step) {
     delete modal.querySelector("#memoryConsents").dataset.attempted;
     updateMemoryConsentPrompt(modal);
     const content=currentRewriteAccepted ? currentRewriteDraft : modal.querySelector("#contributionContent").value;
-    modal.querySelector("#memoryFinalPreview").innerHTML=`<strong>${escapeHtml(pointPickerName(activeContributionPoint || {}))}</strong>${!selectedContributionFiles.length ? renderPostCover({originalContent:content},activeContributionPoint || {}) : ""}<p>${escapeHtml(content || "本次以照片记录记忆。")}</p>${selectedContributionFiles.length ? `<small>${selectedContributionFiles.length} 张照片</small>` : ""}`;
+    modal.querySelector("#memoryFinalPreview").innerHTML=`<strong>${escapeHtml(pointPickerName(activeContributionPoint || {}))}</strong>${!getSelectedImages().length ? renderPostCover({originalContent:content},activeContributionPoint || {}) : ""}<p>${escapeHtml(content || "本次以照片记录记忆。")}</p>${getSelectedImages().length ? `<small>${getSelectedImages().length} 张照片</small>` : ""}`;
   }
   const heading = modal.querySelector(`[data-memory-step="${contributionStep}"] h3`);
   heading.focus({preventScroll:true});
@@ -6755,7 +6795,7 @@ function validateContributionContent(modal) {
   if (input.value.trim()) return true;
   if (contributionStep !== 0) showMemoryStep(0);
   const status = modal.querySelector("#contributionStatus");
-  status.textContent = selectedContributionFiles.length
+  status.textContent = getSelectedImages().length
     ? "请用一两句话介绍照片拍摄的地点、时间或画面内容。"
     : "请填写一段记忆。";
   input.focus();
@@ -6787,7 +6827,7 @@ function clearPreviewUrls() {
     [];
 }
 
-function getSelectedImages() { return selectedContributionFiles.slice(); }
+function getSelectedImages() { return selectedContributionFiles.filter(Boolean); }
 function validateImages(files) {
   if (!window.tuhuiImages) throw new Error("照片处理功能未加载，请保留文字并稍后重试。");
   window.tuhuiImages.validate(files);
@@ -6798,25 +6838,35 @@ function setContributionImageStatus(message, isError = false) {
 }
 function renderSelectedMemoryImages() {
   clearPreviewUrls();
-  const preview=document.querySelector("#contributionPreview"); preview.innerHTML="";
-  selectedContributionFiles.forEach((file,index)=>{
-    const url=URL.createObjectURL(file);previewObjectUrls.push(url);
-    const figure=document.createElement("figure");
-    figure.innerHTML=`<img src="${url}" alt="${escapeHtml(file.name)}预览"><button type="button" aria-label="删除第${index+1}张照片">×</button><figcaption>${escapeHtml(file.name)}</figcaption>`;
-    figure.querySelector("button").onclick=()=>{if(document.querySelector("#contributionSubmit").disabled)return;selectedContributionFiles.splice(index,1);renderSelectedMemoryImages();saveContributionDraft();};
-    preview.appendChild(figure);
+  document.querySelectorAll("#contributionPreview [data-photo-slot]").forEach(picker=>{
+    const slot=Number(picker.dataset.photoSlot), file=selectedContributionFiles[slot];
+    const label=file?`更换第 ${slot+1} 张照片：${file.name}`:`添加第 ${slot+1} 张照片`;
+    picker.setAttribute("aria-label",label);picker.title=label;
+    picker.parentElement.querySelector("[data-remove-photo]").hidden=!file;
+    if(file){
+      const img=document.createElement("img");img.alt="";img.src=URL.createObjectURL(file);previewObjectUrls.push(img.src);
+      picker.replaceChildren(img);
+    } else picker.textContent=`＋ 照片 ${slot+1}`;
   });
-  setContributionImageStatus(selectedContributionFiles.length ? `已选 ${selectedContributionFiles.length}/3 张，可继续添加或删除。` : "");
+  const count=getSelectedImages().length;
+  setContributionImageStatus(count===3?"已选满 3 张，可点击照片更换。":`已选 ${count}/3 张`);
   syncMemoryCover();
 }
 function handleImageSelection() {
   const input=document.querySelector("#contributionImages"), added=Array.from(input.files || []);
-  if(!added.length)return; // Cancelling the picker must not erase previous selections.
-  const next=selectedContributionFiles.slice();
-  for(const file of added) if(!next.some(old=>old.name===file.name && old.size===file.size && old.lastModified===file.lastModified)) next.push(file);
-  input.value=""; input.setCustomValidity("");
-  try {validateImages(next);} catch(error) {setContributionImageStatus(`${error.message} 已有照片仍保留。`,true);return;}
-  selectedContributionFiles=next; renderSelectedMemoryImages();saveContributionDraft();
+  if(!added.length)return;
+  input.value="";
+  const slot=Number(input.dataset.slot);
+  if(!Number.isInteger(slot)||slot<0||slot>=3||added.length!==1){
+    setContributionImageStatus("每格只能选择一张，每次投稿最多 3 张。",true);return;
+  }
+  const file=added[0], next=selectedContributionFiles.slice();
+  if(next.some((old,i)=>old && i!==slot && old.name===file.name && old.size===file.size && old.lastModified===file.lastModified)){
+    setContributionImageStatus("这张照片已经选过了。",true);return;
+  }
+  next[slot]=file;
+  try {validateImages(next.filter(Boolean));} catch(error) {setContributionImageStatus(`${error.message} 已有照片仍保留。`,true);return;}
+  selectedContributionFiles=next;renderSelectedMemoryImages();saveContributionDraft();
 }
 
 
@@ -6864,6 +6914,7 @@ async function uploadContributionImages(
   };
   // Validate/prepare every file before sending any, so a bad later photo does
   // not leave earlier uploads without a contribution record.
+  window.tuhuiImages.validate(files);
   const preparedFiles = [];
   for (let index = 0; index < files.length; index += 1) {
     report(`正在检查并处理第 ${index + 1}/${files.length} 张照片……`);
