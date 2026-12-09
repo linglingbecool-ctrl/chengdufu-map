@@ -55,6 +55,37 @@ function result(name,data,admin){
       ensurePublicMemoryPanel();publicArchivePlaces=collectPublicMemoryPlaces();publicMemoriesError='';publicMemoriesLoaded=true;
       document.querySelector('#publicMemoryPanel').hidden=false;document.body.classList.add('modal-open');renderPublicFeed();
     });
+    // Personal inbox distinguishes posts sharing a place and fetches bodies on expansion.
+    const mine=await browser.newPage();await isolate(mine,url);
+    await mine.route('**/cloudbase.full.js*',r=>r.abort());
+    await mine.goto(url);
+    await mine.evaluate(()=>{
+      ensureMyMemoryPanel();document.querySelector('#myMemoryPanel').hidden=false;
+      myContributionData={items:['a','b'].map(id=>({id,status:'approved',pointName:'九眼桥',originalContent:'投稿'+id})),receivedCounts:{a:21,b:0}};
+      cloudApp={callFunction:async({name,data})=>{
+        if(name!=='getMyContributions'||data.view!=='receivedComments'||data.memoryId!=='a')throw Error('留言对应的帖子有误');
+        return {result:{ok:true,items:[{id:data.cursor||'first',nickname:'访客',text:data.cursor?'较早的留言':'<b>读者的留言</b>',createdAt:1000}],nextCursor:data.cursor?null:'second'}};
+      }};
+      renderMyMemoryPanel();
+    });
+    for(const width of [1440,390,320]){
+      await mine.setViewportSize({width,height:844});
+      await mine.locator('[data-my-filter="all"]').click();
+      await mine.getByText('暂无留言',{exact:true}).waitFor();
+      const received=mine.getByRole('button',{name:/21.*收到的留言/});
+      await received.click();const post=mine.locator('.my-footprint-card');
+      assert.equal(await post.count(),1);assert.match(await post.innerText(),/投稿a/);
+      await post.locator('summary').click();
+      await post.getByText('<b>读者的留言</b>',{exact:true}).waitFor();assert.equal(await post.locator('.memory-comment p b').count(),0);
+      await post.getByRole('button',{name:'查看更多留言'}).click();await post.getByText('较早的留言').waitFor();
+      assert.equal(await post.locator('.memory-comment').count(),2);assert(await post.evaluate(e=>e.scrollWidth<=e.clientWidth));
+    }
+    await mine.evaluate(()=>{myContributionData.receivedCounts=null;renderMyMemoryPanel();});
+    await mine.locator('[data-retry-my-memory]').waitFor();
+    await mine.evaluate(()=>{myContributionData.receivedCounts={a:0,b:0};renderMyMemoryPanel();});
+    await mine.getByText('还没有收到留言。').waitFor();
+    await mine.close();
+    console.log('PASS: personal received-comments filter, per-post counts, pagination, empty/error states, desktop/mobile.');
     const entry=page.locator('[data-public-comments="p"]');
     assert.equal(await entry.innerText(),'评论');
     await entry.click();

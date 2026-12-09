@@ -1143,6 +1143,7 @@ window.TUHUI_CONFIG = Object.freeze({
   "use strict";
   const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const date=x=>new Date(x).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",hour12:false});
+  const commentHtml=c=>`<article class="memory-comment"><header><strong>${esc(c.nickname)}</strong><time title="${esc(date(c.createdAt))}">${esc(new Date(c.createdAt).toLocaleDateString("zh-CN",{timeZone:"Asia/Shanghai"}))}</time></header><p>${esc(c.text)}</p></article>`;
   let epoch=0;
   window.addEventListener("tuhui:account-changed",()=>{epoch++;document.querySelectorAll(".memory-comments form").forEach(f=>f.reset());});
   async function call(app,data){
@@ -1187,7 +1188,7 @@ window.TUHUI_CONFIG = Object.freeze({
         if(!Array.isArray(result.items))throw Error("评论列表读取失败。");
         items=append?[...items,...result.items]:result.items;cursor=result.nextCursor;
         items=[...new Map(items.map(c=>[c.id,c])).values()];
-        list.innerHTML=items.map(c=>`<article class="memory-comment"><header><strong>${esc(c.nickname)}</strong><time title="${esc(date(c.createdAt))}">${esc(new Date(c.createdAt).toLocaleDateString("zh-CN",{timeZone:"Asia/Shanghai"}))}</time></header><p>${esc(c.text)}</p></article>`).join("");
+        list.innerHTML=items.map(commentHtml).join("");
         section.querySelector("[data-comments-count]").textContent=items.length&&!cursor?`（${items.length}）`:"";
         status.textContent=items.length?"":"暂无评论";
         more.hidden=!cursor;
@@ -1212,6 +1213,29 @@ window.TUHUI_CONFIG = Object.freeze({
       finally{sending=false;if(alive())Array.from(form.elements).forEach(el=>el.disabled=false);}
     };
     void load();
+  }
+  function mountReceived(details,app){
+    const current=epoch, list=details.querySelector("[data-received-list]"), more=details.querySelector("button"), status=details.querySelector("[role=status]");
+    let loaded=false, busy=false, cursor="";
+    async function load(){
+      if(busy)return;
+      busy=true;more.disabled=true;status.textContent="正在读取留言…";
+      try{
+        const response=await app.callFunction({name:"getMyContributions",data:{view:"receivedComments",memoryId:details.dataset.receivedFor,cursor},parse:true});
+        let result=response?.result??response;if(typeof result==="string")result=JSON.parse(result);
+        if(!result?.ok||!Array.isArray(result.items))throw Error(result?.message||"留言暂时无法读取。");
+        if(current!==epoch||!details.isConnected)return;
+        list.insertAdjacentHTML("beforeend",result.items.map(commentHtml).join(""));
+        loaded=true;cursor=result.nextCursor||"";
+        status.textContent=list.childElementCount?"":"暂无留言";
+        more.textContent="查看更多留言";more.hidden=!cursor;
+      }catch(e){
+        if(current!==epoch||!details.isConnected)return;
+        status.textContent=e.message||"留言暂时无法读取。";more.textContent="重试";more.hidden=false;
+      }finally{busy=false;more.disabled=false;}
+    }
+    details.ontoggle=()=>{if(details.open&&!loaded)void load();};
+    more.onclick=load;
   }
   function mountAdmin(section,app){
     if(!section||section.dataset.mounted)return;section.dataset.mounted="true";
@@ -1288,7 +1312,7 @@ window.TUHUI_CONFIG = Object.freeze({
     section.addEventListener("toggle",()=>{if(section.open&&!loaded)void load();});
     if(section.open)void load();
   }
-  window.tuhuiComments={markup,mount,mountAdmin};
+  window.tuhuiComments={markup,mount,mountAdmin,mountReceived};
 })();
 
 ;
@@ -3255,6 +3279,7 @@ function updateMyMemoryNav() {
  * 与当前 Web 用户 uid 关联。
  */
 async function loadMyContributions() {
+  const includeReceivedCounts = document.querySelector("#myMemoryPanel")?.hidden === false;
   const epoch = personalReadEpoch;
   if (
     !cloudReady ||
@@ -3272,7 +3297,7 @@ async function loadMyContributions() {
           name:
             "getMyContributions",
 
-          data: {},
+          data: { includeReceivedCounts },
 
           parse: true
         });
@@ -3295,6 +3320,9 @@ async function loadMyContributions() {
       result.items = resolved;
     }
     if (epoch !== personalReadEpoch) return null;
+    // A background homepage read can finish after a newer open-panel read.
+    if (!includeReceivedCounts && myContributionData?.receivedCounts !== undefined)
+      result.receivedCounts = myContributionData.receivedCounts;
     myContributionData =
       result;
 
@@ -3312,6 +3340,8 @@ async function loadMyContributions() {
   }
 
   catch (error) {
+    if (includeReceivedCounts && epoch === personalReadEpoch && myContributionData)
+      myContributionData.receivedCounts = null;
     console.warn(
       "我的城市记忆暂未加载：",
       error
@@ -3949,7 +3979,9 @@ function renderMyMemoryPanel() {
       .join("");
 
   const likedItems = Array.from(approvedMemoriesByPoint.values()).flat().filter(item => item.likedByMe === true);
-  const filteredItems = (myMemoryFilter === "liked" ? likedItems : items).filter(item => myMemoryFilter === "all" || myMemoryFilter === "liked" || (myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
+  const received = myContributionData.receivedCounts;
+  const receivedTotal = received ? Object.values(received).reduce((sum, n) => sum + n, 0) : null;
+  const filteredItems = (myMemoryFilter === "liked" ? likedItems : items).filter(item => myMemoryFilter === "all" || myMemoryFilter === "liked" || (myMemoryFilter === "received" ? received?.[item.id] > 0 : myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
   const footprintsHtml =
     filteredItems.length
       ? filteredItems
@@ -3975,6 +4007,10 @@ function renderMyMemoryPanel() {
 
                   ${(item.imageUrls || []).length ? `<div class="my-memory-photos">${item.imageUrls.map(url => `<button type="button" data-my-image="${escapeHtml(url)}" aria-label="放大查看记忆照片"><img src="${escapeHtml(url)}" alt="${escapeHtml(item.pointName || "记忆")}照片" loading="lazy"></button>`).join("")}</div>` : Number(item.imageCount) > 0 ? '<p>照片暂未加载，可关闭后重新打开重试。</p>' : ""}
                   ${memoryDisplayText(item) ? `<section class="my-footprint-text"><p>${escapeHtml(memoryDisplayText(item))}</p></section>` : ""}
+                  ${myMemoryFilter !== "liked" && Number.isSafeInteger(received?.[item.id]) ? received[item.id] > 0 ?
+                    `<details class="my-received-comments" data-received-for="${escapeHtml(item.id)}"><summary>收到 ${received[item.id]} 条留言</summary>
+                      <div data-received-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></details>` :
+                    '<p class="my-received-empty">暂无留言</p>' : ""}
                   ${myMemoryFilter !== "liked" && ["pending", "processing", "approved"].includes(item.status) ? `<button type="button" class="btn ghost" data-my-postcard="${index}">生成照片</button>` : ""}
 
                   <div
@@ -4006,6 +4042,7 @@ function renderMyMemoryPanel() {
             }
           )
           .join("")
+      : myMemoryFilter === "received" ? `<div class="my-memory-empty" role="status">${received ? "还没有收到留言。" : '留言暂时无法读取。 <button type="button" class="btn ghost" data-retry-my-memory>重试</button>'}</div>`
       : `
         <div
           class="my-memory-empty"
@@ -4079,10 +4116,10 @@ function renderMyMemoryPanel() {
     </section>
 
     <div class="my-memory-stats" role="group" aria-label="筛选我的记忆">
-      ${[["all", "留下记忆", items.length], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
+      ${[["all", "留下记忆", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
     </div>
     <section
-      class="my-memory-section"
+      class="my-memory-section" ${myMemoryFilter === "received" ? "hidden" : ""}
     >
       <div
         class="my-memory-section__head"
@@ -4128,11 +4165,11 @@ function renderMyMemoryPanel() {
           <p
             class="section-label"
           >
-            My Footprints
+            ${myMemoryFilter === "received" ? "Comments" : "My Footprints"}
           </p>
 
           <h3>
-            我的足迹
+            ${myMemoryFilter === "received" ? "收到留言的投稿" : "我的足迹"}
           </h3>
         </div>
 
@@ -4148,6 +4185,9 @@ function renderMyMemoryPanel() {
       </div>
     </section>
   `;
+  const retry = contentElement.querySelector("[data-retry-my-memory]");
+  if (retry) retry.onclick = openMyMemoryPanel;
+  contentElement.querySelectorAll("[data-received-for]").forEach(details => window.tuhuiComments.mountReceived(details, cloudApp));
   contentElement.querySelectorAll("[data-my-postcard]").forEach(button => button.onclick = () => {
     const item = filteredItems[Number(button.dataset.myPostcard)];
     if (item) openMemoryPostcard(item);

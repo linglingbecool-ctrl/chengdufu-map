@@ -7487,6 +7487,11 @@ body.scene-overlay-open {
 .my-memory-stats>button{display:grid;gap:6px;border:1px solid transparent;border-radius:8px;background:#f0e9d8;padding:14px 5px;font:inherit;color:var(--ink);cursor:pointer}
 .my-memory-stats>button strong{font-size:1.4rem}.my-memory-stats>button span{font-size:.78rem}
 .my-memory-stats>button[aria-pressed="true"]{border-color:#476e5d;background:#e0eadf}
+.my-received-comments{margin:8px 0;color:var(--ink);overflow-wrap:anywhere}
+.my-received-comments summary{color:#315c53;cursor:pointer;padding:10px 0;min-height:44px;box-sizing:border-box}
+.my-received-comments [role=status]:empty{display:none}
+.my-received-comments button[hidden]{display:none}
+.my-received-empty{font-size:.85rem;color:#675f51;margin:8px 0}
 .my-memory-photos{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .my-memory-photos button{width:100px;height:100px;padding:0;border:0;border-radius:7px;overflow:hidden;cursor:pointer}
 .my-memory-photos img{width:100%;height:100%;object-fit:cover}

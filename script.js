@@ -1960,6 +1960,7 @@ function updateMyMemoryNav() {
  * 与当前 Web 用户 uid 关联。
  */
 async function loadMyContributions() {
+  const includeReceivedCounts = document.querySelector("#myMemoryPanel")?.hidden === false;
   const epoch = personalReadEpoch;
   if (
     !cloudReady ||
@@ -1977,7 +1978,7 @@ async function loadMyContributions() {
           name:
             "getMyContributions",
 
-          data: {},
+          data: { includeReceivedCounts },
 
           parse: true
         });
@@ -2000,6 +2001,9 @@ async function loadMyContributions() {
       result.items = resolved;
     }
     if (epoch !== personalReadEpoch) return null;
+    // A background homepage read can finish after a newer open-panel read.
+    if (!includeReceivedCounts && myContributionData?.receivedCounts !== undefined)
+      result.receivedCounts = myContributionData.receivedCounts;
     myContributionData =
       result;
 
@@ -2017,6 +2021,8 @@ async function loadMyContributions() {
   }
 
   catch (error) {
+    if (includeReceivedCounts && epoch === personalReadEpoch && myContributionData)
+      myContributionData.receivedCounts = null;
     console.warn(
       "我的城市记忆暂未加载：",
       error
@@ -2654,7 +2660,9 @@ function renderMyMemoryPanel() {
       .join("");
 
   const likedItems = Array.from(approvedMemoriesByPoint.values()).flat().filter(item => item.likedByMe === true);
-  const filteredItems = (myMemoryFilter === "liked" ? likedItems : items).filter(item => myMemoryFilter === "all" || myMemoryFilter === "liked" || (myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
+  const received = myContributionData.receivedCounts;
+  const receivedTotal = received ? Object.values(received).reduce((sum, n) => sum + n, 0) : null;
+  const filteredItems = (myMemoryFilter === "liked" ? likedItems : items).filter(item => myMemoryFilter === "all" || myMemoryFilter === "liked" || (myMemoryFilter === "received" ? received?.[item.id] > 0 : myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
   const footprintsHtml =
     filteredItems.length
       ? filteredItems
@@ -2680,6 +2688,10 @@ function renderMyMemoryPanel() {
 
                   ${(item.imageUrls || []).length ? `<div class="my-memory-photos">${item.imageUrls.map(url => `<button type="button" data-my-image="${escapeHtml(url)}" aria-label="放大查看记忆照片"><img src="${escapeHtml(url)}" alt="${escapeHtml(item.pointName || "记忆")}照片" loading="lazy"></button>`).join("")}</div>` : Number(item.imageCount) > 0 ? '<p>照片暂未加载，可关闭后重新打开重试。</p>' : ""}
                   ${memoryDisplayText(item) ? `<section class="my-footprint-text"><p>${escapeHtml(memoryDisplayText(item))}</p></section>` : ""}
+                  ${myMemoryFilter !== "liked" && Number.isSafeInteger(received?.[item.id]) ? received[item.id] > 0 ?
+                    `<details class="my-received-comments" data-received-for="${escapeHtml(item.id)}"><summary>收到 ${received[item.id]} 条留言</summary>
+                      <div data-received-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></details>` :
+                    '<p class="my-received-empty">暂无留言</p>' : ""}
                   ${myMemoryFilter !== "liked" && ["pending", "processing", "approved"].includes(item.status) ? `<button type="button" class="btn ghost" data-my-postcard="${index}">生成照片</button>` : ""}
 
                   <div
@@ -2711,6 +2723,7 @@ function renderMyMemoryPanel() {
             }
           )
           .join("")
+      : myMemoryFilter === "received" ? `<div class="my-memory-empty" role="status">${received ? "还没有收到留言。" : '留言暂时无法读取。 <button type="button" class="btn ghost" data-retry-my-memory>重试</button>'}</div>`
       : `
         <div
           class="my-memory-empty"
@@ -2784,10 +2797,10 @@ function renderMyMemoryPanel() {
     </section>
 
     <div class="my-memory-stats" role="group" aria-label="筛选我的记忆">
-      ${[["all", "留下记忆", items.length], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
+      ${[["all", "留下记忆", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
     </div>
     <section
-      class="my-memory-section"
+      class="my-memory-section" ${myMemoryFilter === "received" ? "hidden" : ""}
     >
       <div
         class="my-memory-section__head"
@@ -2833,11 +2846,11 @@ function renderMyMemoryPanel() {
           <p
             class="section-label"
           >
-            My Footprints
+            ${myMemoryFilter === "received" ? "Comments" : "My Footprints"}
           </p>
 
           <h3>
-            我的足迹
+            ${myMemoryFilter === "received" ? "收到留言的投稿" : "我的足迹"}
           </h3>
         </div>
 
@@ -2853,6 +2866,9 @@ function renderMyMemoryPanel() {
       </div>
     </section>
   `;
+  const retry = contentElement.querySelector("[data-retry-my-memory]");
+  if (retry) retry.onclick = openMyMemoryPanel;
+  contentElement.querySelectorAll("[data-received-for]").forEach(details => window.tuhuiComments.mountReceived(details, cloudApp));
   contentElement.querySelectorAll("[data-my-postcard]").forEach(button => button.onclick = () => {
     const item = filteredItems[Number(button.dataset.myPostcard)];
     if (item) openMemoryPostcard(item);

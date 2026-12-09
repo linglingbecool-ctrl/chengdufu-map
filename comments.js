@@ -3,6 +3,7 @@
   "use strict";
   const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const date=x=>new Date(x).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",hour12:false});
+  const commentHtml=c=>`<article class="memory-comment"><header><strong>${esc(c.nickname)}</strong><time title="${esc(date(c.createdAt))}">${esc(new Date(c.createdAt).toLocaleDateString("zh-CN",{timeZone:"Asia/Shanghai"}))}</time></header><p>${esc(c.text)}</p></article>`;
   let epoch=0;
   window.addEventListener("tuhui:account-changed",()=>{epoch++;document.querySelectorAll(".memory-comments form").forEach(f=>f.reset());});
   async function call(app,data){
@@ -47,7 +48,7 @@
         if(!Array.isArray(result.items))throw Error("评论列表读取失败。");
         items=append?[...items,...result.items]:result.items;cursor=result.nextCursor;
         items=[...new Map(items.map(c=>[c.id,c])).values()];
-        list.innerHTML=items.map(c=>`<article class="memory-comment"><header><strong>${esc(c.nickname)}</strong><time title="${esc(date(c.createdAt))}">${esc(new Date(c.createdAt).toLocaleDateString("zh-CN",{timeZone:"Asia/Shanghai"}))}</time></header><p>${esc(c.text)}</p></article>`).join("");
+        list.innerHTML=items.map(commentHtml).join("");
         section.querySelector("[data-comments-count]").textContent=items.length&&!cursor?`（${items.length}）`:"";
         status.textContent=items.length?"":"暂无评论";
         more.hidden=!cursor;
@@ -72,6 +73,29 @@
       finally{sending=false;if(alive())Array.from(form.elements).forEach(el=>el.disabled=false);}
     };
     void load();
+  }
+  function mountReceived(details,app){
+    const current=epoch, list=details.querySelector("[data-received-list]"), more=details.querySelector("button"), status=details.querySelector("[role=status]");
+    let loaded=false, busy=false, cursor="";
+    async function load(){
+      if(busy)return;
+      busy=true;more.disabled=true;status.textContent="正在读取留言…";
+      try{
+        const response=await app.callFunction({name:"getMyContributions",data:{view:"receivedComments",memoryId:details.dataset.receivedFor,cursor},parse:true});
+        let result=response?.result??response;if(typeof result==="string")result=JSON.parse(result);
+        if(!result?.ok||!Array.isArray(result.items))throw Error(result?.message||"留言暂时无法读取。");
+        if(current!==epoch||!details.isConnected)return;
+        list.insertAdjacentHTML("beforeend",result.items.map(commentHtml).join(""));
+        loaded=true;cursor=result.nextCursor||"";
+        status.textContent=list.childElementCount?"":"暂无留言";
+        more.textContent="查看更多留言";more.hidden=!cursor;
+      }catch(e){
+        if(current!==epoch||!details.isConnected)return;
+        status.textContent=e.message||"留言暂时无法读取。";more.textContent="重试";more.hidden=false;
+      }finally{busy=false;more.disabled=false;}
+    }
+    details.ontoggle=()=>{if(details.open&&!loaded)void load();};
+    more.onclick=load;
   }
   function mountAdmin(section,app){
     if(!section||section.dataset.mounted)return;section.dataset.mounted="true";
@@ -148,5 +172,5 @@
     section.addEventListener("toggle",()=>{if(section.open&&!loaded)void load();});
     if(section.open)void load();
   }
-  window.tuhuiComments={markup,mount,mountAdmin};
+  window.tuhuiComments={markup,mount,mountAdmin,mountReceived};
 })();
