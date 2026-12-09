@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>馆员审核台｜舆上·成都</title>
   <meta name="description" content="“舆上蜀”系列之“舆上·成都”公众城市记忆馆员审核台：查看自动登记结果并进行馆员人工审核。">
-  <link rel="stylesheet" href="./admin.css?v=20261019-analytics01">
+  <link rel="stylesheet" href="./admin.css?v=20261209-fold">
   <link rel="stylesheet" href="./comments.css?v=20261020-comments01">
   <script
     src="https://static.cloudbase.net/cloudbase-js-sdk/2.27.1/cloudbase.full.js"
@@ -38,9 +38,42 @@
     </section>
 
     <section class="dashboard" id="dashboard" hidden>
-      <section class="comment-review" id="commentReview" aria-labelledby="commentReviewTitle">
+      <div class="new-submissions" id="newSubmissions" role="status" hidden>
+        <span id="newSubmissionsText"></span>
+        <button class="btn primary" id="viewNewButton" type="button">刷新查看</button>
+      </div>
+
+      <details class="admin-fold" id="reviewPanel" open>
+        <summary>投稿审核</summary>
+        <nav class="record-filters" aria-label="投稿记录分类">
+          <button class="btn primary" type="button" data-scope="all" aria-pressed="true">全部投稿</button>
+          <button class="btn ghost" type="button" data-scope="awaiting" aria-pressed="false">待审核</button>
+          <button class="btn ghost" type="button" data-scope="published" aria-pressed="false">已公开</button>
+          <button class="btn ghost" type="button" data-scope="rejected" aria-pressed="false">不予公开</button>
+        </nav>
+        <p class="review-outcome" id="reviewOutcome" role="status" hidden></p>
+        <div class="toolbar">
+          <div>
+            <p id="queueCount" class="queue-count"></p>
+          </div>
+          <label class="filter-control">
+            <span>筛选初筛状态</span>
+            <select id="suggestionFilter">
+              <option value="all">全部</option>
+              <option value="pass">PASS · 建议通过</option>
+              <option value="review">REVIEW · 重点复核</option>
+              <option value="reject">REJECT · 建议拒绝</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="queue-message" id="queueMessage" hidden></div>
+        <div class="review-list" id="reviewList"></div>
+        <button class="btn ghost load-more" id="loadMoreButton" type="button" hidden>加载更多投稿记录</button>
+      </details>
+      <details class="comment-review admin-fold" id="commentReview" aria-labelledby="commentReviewTitle">
+        <summary id="commentReviewTitle">评论管理</summary>
         <div class="overview-heading">
-          <div><p class="section-label">Memory Comments</p><h2 id="commentReviewTitle">评论管理</h2></div>
           <button class="btn ghost" type="button" data-comment-queue-refresh>刷新评论</button>
         </div>
         <p>读者发表评论后直接公开。馆员可查看全部评论并删除；删除后公众不可见，后台记录保留。</p>
@@ -48,26 +81,7 @@
         <p data-comment-queue-status role="status" aria-live="polite">正在验证馆员身份…</p>
         <div data-comment-queue></div>
         <button class="btn ghost" type="button" data-comment-queue-more hidden>加载更多评论</button>
-      </section>
-      <section class="analytics-overview" aria-labelledby="analyticsTitle">
-        <div class="overview-heading">
-          <div><p class="section-label">Website Visits</p><h2 id="analyticsTitle">网站访问统计</h2></div>
-          <button class="btn ghost" id="refreshAnalytics" type="button">刷新访问数据</button>
-        </div>
-        <p id="analyticsStatus" role="status">正在读取访问数据…</p>
-        <div class="stats-grid">
-          <article class="stat-card stat-total"><span>累计浏览次数 · PV</span><strong id="analyticsPv">—</strong><small>公众页面打开或刷新次数</small></article>
-          <article class="stat-card stat-pass"><span>累计访客数 · UV</span><strong id="analyticsUv">—</strong><small>按匿名浏览器标识去重</small></article>
-          <article class="stat-card stat-review"><span>今日浏览次数</span><strong id="analyticsToday">—</strong><small id="analyticsTodayUv">今日访客 —</small></article>
-        </div>
-        <p class="analytics-note">从启用时开始累计，不含历史阅读量及审核台访问。馆员账号自动排除；换设备或清除浏览器数据会被计为新访客。未成功上报的访问不计入。</p>
-        <p class="analytics-note" id="analyticsPages"></p>
-        <details class="analytics-days"><summary>查看最近30天每日数据（北京时间；— 表示尚未启用）</summary>
-          <div class="analytics-table-wrap" tabindex="0" role="region" aria-label="最近30天每日访问数据">
-            <table><thead><tr><th scope="col">日期</th><th scope="col">浏览次数 PV</th><th scope="col">访客数 UV</th></tr></thead><tbody id="analyticsDays"></tbody></table>
-          </div>
-        </details>
-      </section>
+      </details>
       <section class="submission-overview" aria-labelledby="overviewTitle">
         <div class="overview-heading">
           <div><p class="section-label">Submission Overview</p><h2 id="overviewTitle">投稿总览</h2></div>
@@ -89,38 +103,25 @@
         </div>
         <button class="btn ghost" id="notificationButton" type="button">开启电脑通知</button>
       </section>
-      <div class="new-submissions" id="newSubmissions" role="status" hidden>
-        <span id="newSubmissionsText"></span>
-        <button class="btn primary" id="viewNewButton" type="button">刷新查看</button>
-      </div>
-
-      <nav class="record-filters" aria-label="投稿记录分类">
-        <button class="btn primary" type="button" data-scope="all" aria-pressed="true">全部投稿</button>
-        <button class="btn ghost" type="button" data-scope="awaiting" aria-pressed="false">待审核</button>
-        <button class="btn ghost" type="button" data-scope="published" aria-pressed="false">已公开</button>
-        <button class="btn ghost" type="button" data-scope="rejected" aria-pressed="false">不予公开</button>
-      </nav>
-      <p class="review-outcome" id="reviewOutcome" role="status" hidden></p>
-      <div class="toolbar">
-        <div>
-          <p class="section-label">Submission Records</p>
-          <h2>投稿记录</h2>
-          <p id="queueCount" class="queue-count"></p>
+      <section class="analytics-overview" aria-labelledby="analyticsTitle">
+        <div class="overview-heading">
+          <div><p class="section-label">Website Visits</p><h2 id="analyticsTitle">网站访问统计</h2></div>
+          <button class="btn ghost" id="refreshAnalytics" type="button">刷新访问数据</button>
         </div>
-        <label class="filter-control">
-          <span>筛选初筛状态</span>
-          <select id="suggestionFilter">
-            <option value="all">全部</option>
-            <option value="pass">PASS · 建议通过</option>
-            <option value="review">REVIEW · 重点复核</option>
-            <option value="reject">REJECT · 建议拒绝</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="queue-message" id="queueMessage" hidden></div>
-      <div class="review-list" id="reviewList"></div>
-      <button class="btn ghost load-more" id="loadMoreButton" type="button" hidden>加载更多投稿记录</button>
+        <p id="analyticsStatus" role="status">正在读取访问数据…</p>
+        <div class="stats-grid">
+          <article class="stat-card stat-total"><span>累计浏览次数 · PV</span><strong id="analyticsPv">—</strong><small>公众页面打开或刷新次数</small></article>
+          <article class="stat-card stat-pass"><span>累计访客数 · UV</span><strong id="analyticsUv">—</strong><small>按匿名浏览器标识去重</small></article>
+          <article class="stat-card stat-review"><span>今日浏览次数</span><strong id="analyticsToday">—</strong><small id="analyticsTodayUv">今日访客 —</small></article>
+        </div>
+        <p class="analytics-note">从启用时开始累计，不含历史阅读量及审核台访问。馆员账号自动排除；换设备或清除浏览器数据会被计为新访客。未成功上报的访问不计入。</p>
+        <p class="analytics-note" id="analyticsPages"></p>
+        <details class="analytics-days"><summary>查看最近30天每日数据</summary>
+          <div class="analytics-table-wrap" tabindex="0" role="region" aria-label="最近30天每日访问数据">
+            <table><thead><tr><th scope="col">日期</th><th scope="col">浏览次数 PV</th><th scope="col">访客数 UV</th></tr></thead><tbody id="analyticsDays"></tbody></table>
+          </div>
+        </details>
+      </section>
     </section>
   </main>
 
@@ -196,6 +197,6 @@
   </template>
 
   <script src="./comments.js?v=20261021-direct-comments01"></script>
-  <script src="./admin.js?v=20261206-review01"></script>
+  <script src="./admin.js?v=20261209-fold"></script>
 </body>
 </html>

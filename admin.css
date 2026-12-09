@@ -209,3 +209,9 @@ button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible
 .review-record div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px}
 .review-record dt{font-weight:700}.review-record dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink-soft)}
 @media(max-width:560px){.record-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.record-filters .btn{padding-inline:8px}}
+
+.admin-fold{margin-bottom:24px}
+.admin-fold>summary{cursor:pointer;font-size:1.35rem;font-weight:700;line-height:44px;color:var(--ink)}
+.admin-fold[open]>summary{margin-bottom:16px}
+#reviewPanel>summary{border-bottom:1px solid var(--line)}
+.analytics-overview .stat-card small:not(#analyticsTodayUv),.analytics-note:not(#analyticsPages),#analyticsStatus:empty{display:none}

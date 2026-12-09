@@ -56,8 +56,7 @@ async function loadAnalytics() {
     const today = result.days[result.days.length - 1] || { pv: 0, uv: 0 };
     document.querySelector("#analyticsToday").textContent = today.pv.toLocaleString("zh-CN");
     document.querySelector("#analyticsTodayUv").textContent = `今日访客 ${today.uv.toLocaleString("zh-CN")}`;
-    const formatTime = value => new Date(value).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
-    status.textContent = result.startedAt ? `统计起于 ${formatTime(result.startedAt)} · 更新于 ${formatTime(result.updatedAt)}` : "统计已接入，等待第一位公众访客。历史阅读量未记录。";
+    status.textContent = "";
     const tbody = document.querySelector("#analyticsDays");
     tbody.replaceChildren();
     for (const day of [...result.days].reverse()) {
@@ -738,7 +737,12 @@ async function handleReviewAction(card, item, button) {
 }
 
 refreshButton.addEventListener("click", () => loadReviewQueue());
-viewNewButton.addEventListener("click", () => loadReviewQueue());
+viewNewButton.addEventListener("click", () => {
+  const panel = document.querySelector("#reviewPanel");
+  panel.open = true;
+  panel.scrollIntoView({ block: "start" });
+  loadReviewQueue();
+});
 loadMoreButton.addEventListener("click", () => loadReviewQueue({ append: true }));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkSubmissionStats(); });
 suggestionFilter.addEventListener("change", renderCards);
