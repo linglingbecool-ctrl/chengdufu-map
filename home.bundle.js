@@ -2858,7 +2858,7 @@ function initMapHubShell() {
           "click",
           () => {
             setMapHubMode(button.dataset.mapMode);
-            if (button.dataset.mapMode === "memory" && matchMedia("(max-width: 860px)").matches) {
+            if (button.dataset.mapMode === "memory") {
               if (memoryEntry.getBoundingClientRect().bottom > window.innerHeight - 16) {
                 memoryEntry.scrollIntoView({block: "center", behavior: "instant"});
               }

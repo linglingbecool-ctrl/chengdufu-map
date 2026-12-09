@@ -133,13 +133,18 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
    assert.ok(await page.locator('.map-hub-toolbar').isVisible());
  }
  const entry=page.locator('#mobileMemoryButton');
- for(const width of [320,390,440,860,1440]){
+ for(const width of [320,390,440,860,1024,1440]){
    await page.setViewportSize({width,height:844});
-   assert.equal(await entry.isVisible(),width<=860);
-   assert.equal(await page.locator('#pointDetail .official-intro').isVisible(),width>860);
+   assert.ok(await entry.isVisible());
+   assert.ok(await page.locator('#pointDetail .official-intro').isHidden());
+   assert.ok(await page.locator('#pointDetail .type-pill').isHidden());
    assert.ok(await page.locator('#pointDetail .detail-memory-link').isVisible());
-   if(width<=860) assert.ok((await entry.boundingBox()).y<(await page.locator('.map-hub-toolbar').boundingBox()).y);
+   assert.ok((await entry.boundingBox()).y<(await page.locator('.map-hub-toolbar').boundingBox()).y);
  }
+ await entry.click();
+ await page.locator('#contributionPlace').waitFor();
+ assert.equal(await page.locator('#contributionPlace').inputValue(),await page.locator('#detailPointSelect').inputValue());
+ await page.locator('.contribution-modal__close').click();
  await page.setViewportSize({width:390,height:844});
  await entry.click();
  await page.locator('#contributionPlace').waitFor({timeout:5000});

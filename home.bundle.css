@@ -3685,10 +3685,9 @@ p {
     transform 320ms ease;
 }
 
-/* 探古与留忆需要持续阅读长档案，右栏不再受古图短边高度限制。 */
+/* 探古右栏供阅读点位导读。 */
 @media (min-width: 861px) {
-  .map-hub[data-map-mode="explore"] .detail-panel,
-  .map-hub[data-map-mode="memory"] .detail-panel {
+  .map-hub[data-map-mode="explore"] .detail-panel {
     height: max(
       var(--map-stage-height),
       min(760px, calc(100vh - 120px))
@@ -7654,25 +7653,31 @@ body.scene-overlay-open {
 }
 
 .mobile-memory-entry { display: none; }
-@media (max-width: 860px) {
-  .map-hub[data-map-mode="memory"] .mobile-memory-entry {
-    display: block;
-    margin: 0 0 14px;
-    min-height: 48px;
-  }
-  .map-hub[data-map-mode="memory"] :is(.map-ai-drawer, .detail-kicker),
-  .map-hub[data-map-mode="memory"] .point-card--compact > :not(.detail-memory-link, [data-memory-button]),
-  .map-hub[data-map-mode="memory"]:has(> .mobile-memory-entry:not(:disabled)) .point-card--compact > [data-memory-button] {
-    display: none;
-  }
-  .map-hub[data-map-mode="memory"] .detail-panel {
-    height: auto;
-    min-height: 0;
-    padding: 0;
-    border: none;
-    background: none;
-    box-shadow: none;
-  }
+.map-hub[data-map-mode="memory"] .mobile-memory-entry {
+  display: block;
+  max-width: 850px;
+  margin: 0 auto 14px;
+  min-height: 48px;
+}
+.map-hub[data-map-mode="memory"] :is(.map-ai-drawer, .detail-kicker),
+.map-hub[data-map-mode="memory"] .point-card--compact > :not(.detail-memory-link, [data-memory-button]),
+.map-hub[data-map-mode="memory"]:has(> .mobile-memory-entry:not(:disabled)) .point-card--compact > [data-memory-button] {
+  display: none;
+}
+.map-hub[data-map-mode="memory"] .map-workbench {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 960px;
+  margin-inline: auto;
+}
+.map-hub[data-map-mode="memory"] .detail-panel {
+  grid-area: 2 / 1;
+  position: static;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
 }
 
 /* Source: postcards.css */
