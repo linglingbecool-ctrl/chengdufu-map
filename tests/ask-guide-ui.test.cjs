@@ -32,11 +32,11 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
    }
  }
  await page.goto(process.env.ASK_PREVIEW_URL || 'http://127.0.0.1:8775/',{waitUntil:'domcontentloaded'});
- await page.getByRole('button',{name:'02 问图 让馆藏证据与地图联动'}).click();
+ await page.getByRole('button',{name:'02 问图 向馆藏文献提问'}).click();
  await page.locator('#aiPointSelect').selectOption('wuhouci');
  await pointsRequest.continue();
- await page.locator('.map-marker[data-point-id="wuhouci"].active').waitFor();
- assert.match(await page.locator('#pointPickerCurrent').innerText(),/武侯祠/);
+ await page.locator('.map-marker[data-point-id="wuhouci"].active').waitFor({state:"attached"});
+ assert.match(await page.locator('#pointPickerCurrent').textContent(),/武侯祠/);
  const points = require('../points.json');
  const picker = page.locator('#aiPointSelect');
  assert.equal(await picker.locator('option').count(),points.length+1);
@@ -60,7 +60,7 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  // 全库模式不携带原先的武侯祠上下文，也不跳到其他地图点位。
  await page.locator('#aiPointSelect').selectOption('all');
  assert.match(await input.getAttribute('placeholder'),/全部馆藏文献/);
- assert.match(await page.locator('#pointPickerCurrent').innerText(),/武侯祠/);
+ assert.match(await page.locator('#pointPickerCurrent').textContent(),/武侯祠/);
  await input.fill('大慈寺有哪些历史记载？');await send.click();
  await latest.getByText('武侯祠攻心联由赵藩撰写。',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>window.__askTest.calls.at(-1).pointId),'');
@@ -120,9 +120,17 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  assert.equal(await input.inputValue(),'不能丢失的第四问');
  for(const [width,height] of [[1440,1000],[390,844],[320,640]]) {
    await page.setViewportSize({width,height});await page.locator('#mapAiDrawer').scrollIntoViewIfNeeded();
+   assert.equal(await page.locator('#mapCanvas:visible,.map-hub-toolbar:visible,#pointPickerCurrent:visible,#mapDetailPanel:visible').count(),0);
+   const drawer=await page.locator('#mapAiDrawer').boundingBox();
+   assert.ok(drawer.width>=Math.min(850,width*.75),JSON.stringify(drawer));
    const box=await page.locator('#aiMessages').boundingBox();assert.ok(box.height>=240,JSON.stringify(box));
    const form=await page.locator('#aiAskForm').boundingBox();assert.ok(form.x>=0&&form.x+form.width<=width);
    assert.ok(await input.isVisible());
+ }
+ for(const mode of ['explore','memory']){
+   await page.locator(`.map-entry-card[data-map-mode="${mode}"]`).click();
+   await page.locator('#mapCanvas').waitFor();
+   assert.ok(await page.locator('.map-hub-toolbar').isVisible());
  }
  assert.deepEqual(errors,[]);
  console.log('PASS: real UI init, IME, 6 failure paths, retry/draft preservation, queue/context, 3 viewports');

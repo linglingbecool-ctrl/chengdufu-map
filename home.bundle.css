@@ -7548,10 +7548,16 @@ body.scene-overlay-open {
 @media(max-width:700px){.contribution-modal--workshop{padding:0;place-items:start stretch}.contribution-modal--workshop .contribution-workshop-dialog{width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:calc(22px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom))}}
 
 /* 问图：把空间留给问题和证据，地点收进原生下拉框。 */
+.map-hub[data-map-mode="ask"] :is(.map-hub-toolbar, .point-picker, .point-picker-current, .map-panel, .detail-panel) {
+  display: none;
+}
 .map-hub[data-map-mode="ask"] .map-workbench {
-  grid-template-columns: minmax(0, 1fr) minmax(400px, 46%);
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 960px;
+  margin-inline: auto;
 }
 .map-hub[data-map-mode="ask"] .map-ai-drawer {
+  grid-area: 1 / 1;
   height: max(600px, min(760px, calc(100dvh - 100px)));
   min-height: 0;
 }
@@ -7585,7 +7591,6 @@ body.scene-overlay-open {
 }
 .ai-point-picker select:focus-visible, .ai-retry-button:focus-visible { outline: 2px solid var(--qing-deep); outline-offset: 3px; }
 @media (max-width: 860px) {
-  .map-hub[data-map-mode="ask"] .map-workbench { grid-template-columns: 1fr; }
   .map-hub[data-map-mode="ask"] .map-ai-drawer { height: max(560px, calc(100dvh - 40px)); }
   .map-ai-drawer__head > div { gap: 4px 12px; }
   .map-ai-drawer .ai-point-index, .map-ai-drawer .ai-messages { padding-inline: 12px; }

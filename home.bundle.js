@@ -9995,7 +9995,7 @@ window.addEventListener("tuhui:account-changed", async () => {
         <div class="ai-message-body">
 
           <p>
-            对话已清空。可选择“所有点位”检索全部文献，或选择重点地点提问。
+            对话已清空。可选择“所有点位”检索全部文献，或选择地点提问。
           </p>
 
         </div>
