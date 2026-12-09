@@ -7529,6 +7529,11 @@ async function init() {
     allPoints =
       await loadPoints();
 
+    const mobileMemory = document.querySelector("#mobileMemoryButton");
+    if (mobileMemory) {
+      mobileMemory.onclick = () => openContributionModal(allPoints.find(point => point.id === activeMapPointId));
+      mobileMemory.disabled = false;
+    }
     if (heroContribute) {
       heroContribute.onclick = () => openContributionModal(null);
       heroContribute.disabled = false;

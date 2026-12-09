@@ -7641,6 +7641,27 @@ body.scene-overlay-open {
   #mapMarkers .map-marker.active, #mapMarkers .map-marker:focus-visible { outline-width:1px; }
 }
 
+.mobile-memory-entry { display: none; }
+@media (max-width: 860px) {
+  .map-hub[data-map-mode="memory"] .mobile-memory-entry {
+    display: block;
+    margin: 0 0 14px;
+    min-height: 48px;
+  }
+  .map-hub[data-map-mode="memory"] :is(.map-ai-drawer, .detail-kicker),
+  .map-hub[data-map-mode="memory"] .point-card--compact > :not(.detail-memory-link) {
+    display: none;
+  }
+  .map-hub[data-map-mode="memory"] .detail-panel {
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+}
+
 /* Source: postcards.css */
 .postcard-dialog { width: min(1320px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 28px; border: 1px solid #bfa486; border-radius: 6px; background: #fbf5e9; color: #4b2913; box-shadow: 0 20px 90px #24160855; }
 .postcard-dialog::backdrop { background: #211b17b8; }

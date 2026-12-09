@@ -7638,3 +7638,24 @@ body.scene-overlay-open {
   #mapMarkers .map-marker { width:14px; min-height:36px; padding:4px 2px; font-size:9px; line-height:10px; letter-spacing:1.5px; }
   #mapMarkers .map-marker.active, #mapMarkers .map-marker:focus-visible { outline-width:1px; }
 }
+
+.mobile-memory-entry { display: none; }
+@media (max-width: 860px) {
+  .map-hub[data-map-mode="memory"] .mobile-memory-entry {
+    display: block;
+    margin: 0 0 14px;
+    min-height: 48px;
+  }
+  .map-hub[data-map-mode="memory"] :is(.map-ai-drawer, .detail-kicker),
+  .map-hub[data-map-mode="memory"] .point-card--compact > :not(.detail-memory-link) {
+    display: none;
+  }
+  .map-hub[data-map-mode="memory"] .detail-panel {
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+}

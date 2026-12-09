@@ -132,6 +132,22 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
    await page.locator('#mapCanvas').waitFor();
    assert.ok(await page.locator('.map-hub-toolbar').isVisible());
  }
+ const entry=page.locator('#mobileMemoryButton');
+ for(const width of [320,390,440,860,1440]){
+   await page.setViewportSize({width,height:844});
+   assert.equal(await entry.isVisible(),width<=860);
+   assert.equal(await page.locator('#pointDetail .official-intro').isVisible(),width>860);
+   assert.ok(await page.locator('#pointDetail .detail-memory-link').isVisible());
+   if(width<=860) assert.ok((await entry.boundingBox()).y<(await page.locator('.map-hub-toolbar').boundingBox()).y);
+ }
+ await page.setViewportSize({width:390,height:844});
+ await entry.click();
+ await page.locator('#contributionPlace').waitFor({timeout:5000});
+ assert.equal(await page.locator('#contributionPlace').inputValue(),await page.locator('#detailPointSelect').inputValue());
+ await page.locator('.contribution-modal__close').click();
+ await page.locator('.map-entry-card[data-map-mode="explore"]').click();
+ assert.ok(await page.locator('#pointDetail .official-intro').isVisible());
+ assert.ok(await entry.isHidden());
  assert.deepEqual(errors,[]);
  console.log('PASS: real UI init, IME, 6 failure paths, retry/draft preservation, queue/context, 3 viewports');
  }finally{await browser.close()}
