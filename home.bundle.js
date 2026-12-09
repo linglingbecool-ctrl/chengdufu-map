@@ -2839,11 +2839,15 @@ function initMapHubShell() {
       (button) => {
         button.addEventListener(
           "click",
-          () =>
-            setMapHubMode(
-              button.dataset
-                .mapMode
-            )
+          () => {
+            setMapHubMode(button.dataset.mapMode);
+            if (button.dataset.mapMode === "memory" && matchMedia("(max-width: 860px)").matches) {
+              const entry = document.querySelector("#mobileMemoryButton");
+              if (entry.getBoundingClientRect().bottom > window.innerHeight - 16) {
+                entry.scrollIntoView({block: "center", behavior: "instant"});
+              }
+            }
+          }
         );
       }
     );

@@ -4532,6 +4532,8 @@ body.scene-overlay-open {
   margin-bottom: 22px;
 }
 
+.mobile-project-entry { display: none; }
+
 .map-scene-head h2 {
   margin: 0;
 }
@@ -5030,7 +5032,17 @@ body.scene-overlay-open {
     padding: 0 4px;
     font-size: 0.62rem;
   }
-  .map-scene-head { align-items: start; flex-direction: column; }
+  .map-scene-head { align-items: stretch; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+  .map-scene-head > div { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+  .map-scene-head .section-label { grid-column: 1 / -1; }
+  .map-scene-head .mobile-project-entry {
+    display: block; padding: 8px 12px; min-height: 44px; font: inherit;
+    color: var(--qing-deep); border: 1px solid currentColor; border-radius: 6px; background: transparent;
+  }
+  .map-scene-head .map-exit-button {
+    width: 100%; min-height: 48px; border: 0; border-radius: 6px;
+    background: var(--qing-deep); color: #fffaf0; font-size: 1rem;
+  }
   .detail-glance dl { grid-template-columns: 1fr 1fr; }
   .detail-timeline li { grid-template-columns: 72px minmax(0, 1fr); }
   .walk-scene { padding: 10px; }

@@ -148,6 +148,19 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  await page.locator('.map-entry-card[data-map-mode="explore"]').click();
  assert.ok(await page.locator('#pointDetail .official-intro').isVisible());
  assert.ok(await entry.isHidden());
+ const memoryTab=page.locator('.map-entry-card[data-map-mode="memory"]');
+ await memoryTab.evaluate(el=>el.scrollIntoView({block:'end',behavior:'instant'}));
+ await memoryTab.click();
+ const rect=await entry.boundingBox();
+ assert.ok(rect.y>=0 && rect.y+rect.height<=844);
+ await page.locator('.mobile-project-entry').click();
+ await page.locator('#projectDrawerContent .archive-metrics').waitFor();
+ await page.locator('#projectDrawer button[aria-label="关闭"]').click();
+ await page.locator('#projectDrawer').waitFor({state:'hidden'});
+ await page.locator('.map-exit-button').click();
+ await page.locator('#walkNext').click();
+ assert.match(await page.locator('#walkProgressLabel').innerText(),/2\s*\/\s*6/);
+ await page.locator('[data-close-citywalk]').click();
  assert.deepEqual(errors,[]);
  console.log('PASS: real UI init, IME, 6 failure paths, retry/draft preservation, queue/context, 3 viewports');
  }finally{await browser.close()}
