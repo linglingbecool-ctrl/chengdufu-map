@@ -245,3 +245,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible
  .review-actions .action-btn{flex:1;padding-inline:4px;min-height:44px}
  .toolbar{flex-wrap:wrap}
 }
+
+.comment-point { border-top: 1px solid var(--line); }
+.comment-point > summary { padding: 12px 4px; line-height: 1.6; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.comment-point > summary span { float: right; margin-left: 10px; font-size: .9rem; font-weight: 400; color: #625743; }
+.comment-point[open] > summary { color: #315c53; }

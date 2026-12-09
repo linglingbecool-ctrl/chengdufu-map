@@ -76,10 +76,20 @@
   function mountAdmin(section,app){
     if(!section||section.dataset.mounted)return;section.dataset.mounted="true";
     const list=section.querySelector("[data-comment-queue]"),status=section.querySelector("[data-comment-queue-status]");
-    const filter=section.querySelector("[data-comment-filter]"),refresh=section.querySelector("[data-comment-queue-refresh]"),more=section.querySelector("[data-comment-queue-more]");
-    let items=[],cursor=null,busy=false;
-    const render=()=>{
-      list.innerHTML=items.map(c=>`<article class="comment-review-card" data-comment-id="${esc(c.id)}">
+    const filter=section.querySelector("[data-comment-filter]"),refresh=section.querySelector("[data-comment-queue-refresh]");
+    let items=[],busy=false,loaded=false,currentFilter=filter.value;
+    const render=(keepOpen=true)=>{
+      const open=keepOpen?list.querySelector(".comment-point[open]")?.dataset.point:null;
+      const groups=new Map();
+      for(const item of items){
+        const name=item.pointName?.trim()||"未标注点位";
+        if(!groups.has(name))groups.set(name,[]);
+        groups.get(name).push(item);
+      }
+      list.innerHTML=Array.from(groups,([name,rows])=>`
+        <details class="comment-point" name="comment-point" data-point="${esc(name)}"${name===open?" open":""}>
+          <summary>${esc(name)}<span>${rows.length} 条</span></summary>
+          ${rows.map(c=>`<article class="comment-review-card" data-comment-id="${esc(c.id)}">
         <header><h3>${esc(c.pointName)}</h3><span>${esc({pending:"历史待公开",approved:c.parentPublic?"已公开":"原帖未公开",rejected:"历史未公开",deleted:"已删除"}[c.status]||c.status)}</span></header>
         <details><summary>查看原帖文字 · ${c.parentPublic?"当前公开":"当前未公开"}</summary><p>${esc(c.parentText)}</p><small>帖子编号：${esc(c.memoryId)}</small></details>
         <p class="comment-review-author">${esc(c.nickname)} · ${esc(date(c.createdAt))}</p>
@@ -88,25 +98,38 @@
         ${c.deletedAt?`<p>删除时间：${esc(date(c.deletedAt))}</p>`:""}
         ${c.reviewedAt?`<p>历史处理时间：${esc(date(c.reviewedAt))}${c.note?` · ${esc(c.note)}`:""}</p>`:""}
         <p data-comment-review-result role="status" aria-live="polite"></p>
-      </article>`).join("");
+      </article>`).join("")}
+        </details>`).join("");
     };
-    async function load(append=false){
-      if(busy)return;busy=true;filter.disabled=refresh.disabled=more.disabled=true;
-      status.textContent="正在读取评论列表…";
+    async function load(){
+      if(busy)return;
+      busy=true;filter.disabled=refresh.disabled=true;
+      status.textContent="正在按点位整理评论…";
       try{
-        const result=await call(app,{action:"queue",status:filter.value,cursor:append?cursor||"":""});
-        if(!Array.isArray(result.items))throw Error("评论列表读取失败。");
-        items=append?[...items,...result.items]:result.items;
-        items=[...new Map(items.map(c=>[c.id,c])).values()];cursor=result.nextCursor;render();
-        more.hidden=!cursor;status.textContent=items.length?`当前已加载 ${items.length} 条评论。`:"当前分类暂无评论。";
-      }catch(e){status.textContent=e.message+"；保留上次列表，请刷新重试。";}
-      finally{busy=false;filter.disabled=refresh.disabled=more.disabled=false;}
+        const next=new Map(),seen=new Set();
+        let cursor="";
+        do{
+          const result=await call(app,{action:"queue",status:filter.value,cursor});
+          if(!Array.isArray(result.items))throw Error("评论列表读取失败。");
+          for(const item of result.items)next.set(item.id,item);
+          cursor=result.nextCursor;
+          if(cursor&&seen.has(cursor))throw Error("评论分页异常。");
+          seen.add(cursor);
+        }while(cursor);
+        items=[...next.values()];
+        render(currentFilter===filter.value);
+        currentFilter=filter.value;loaded=true;
+        status.textContent=items.length?`${list.childElementCount} 个点位，共 ${items.length} 条评论`:"当前分类暂无评论。";
+      }catch(e){
+        filter.value=currentFilter;
+        status.textContent=e.message+(loaded?" 已保留上次列表。":" 请刷新重试。");
+      }finally{busy=false;filter.disabled=refresh.disabled=false;}
     }
     list.addEventListener("click",async event=>{
       const button=event.target.closest("[data-comment-delete]");if(!button||busy)return;
       const card=button.closest("[data-comment-id]"),item=items.find(c=>c.id===card.dataset.commentId);
       if(!item||!window.confirm("确认删除这条评论？删除后公众不可见，馆员仍可查看记录。"))return;
-      busy=true;filter.disabled=refresh.disabled=more.disabled=true;
+      busy=true;filter.disabled=refresh.disabled=true;
       list.querySelectorAll("button").forEach(b=>b.disabled=true);
       const result=card.querySelector("[data-comment-review-result]");result.textContent="正在删除评论…";
       try{
@@ -114,15 +137,16 @@
         item.status="deleted";item.deletedAt=Date.now();
         if(!["all","deleted"].includes(filter.value))items=items.filter(c=>c.id!==item.id);
         render();status.textContent="评论已删除，公众不再可见，后台记录保留。";
-        refresh.focus({preventScroll:true});
+        (list.querySelector(".comment-point[open]>summary")||refresh).focus({preventScroll:true});
       }catch(e){result.textContent=e.message+"；可重试或刷新。";}
       finally{
-        busy=false;filter.disabled=refresh.disabled=more.disabled=false;
+        busy=false;filter.disabled=refresh.disabled=false;
         list.querySelectorAll("[data-comment-delete]").forEach(b=>b.disabled=false);
       }
     });
-    refresh.onclick=()=>load();filter.onchange=()=>load();more.onclick=()=>load(true);
-    void load();
+    refresh.onclick=filter.onchange=load;
+    section.addEventListener("toggle",()=>{if(section.open&&!loaded)void load();});
+    if(section.open)void load();
   }
   window.tuhuiComments={markup,mount,mountAdmin};
 })();

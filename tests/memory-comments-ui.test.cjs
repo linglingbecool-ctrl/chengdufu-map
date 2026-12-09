@@ -93,6 +93,12 @@ function result(name,data,admin){
     await isolate(admin,url);
     await admin.route('https://static.cloudbase.net/**',r=>r.fulfill({contentType:'text/javascript',body:'window.cloudbase={init:()=>({auth:()=>({anonymousAuthProvider:()=>({signIn:async()=>{}})}),callFunction:window.commentTestCall})};'}));
     await admin.goto(url+'/admin.html');
+    await admin.locator('#commentReviewTitle').click();
+    const point=admin.locator('.comment-point > summary');
+    await point.waitFor();
+    assert.match(await point.innerText(),/四川大学/);
+    assert.equal(await admin.locator('.comment-review-card:visible').count(),0);
+    await point.click();
     await admin.locator('.comment-review-card').waitFor();
     await admin.locator('.comment-review-card summary').click();
     assert.equal(await admin.locator('.comment-review-text img').count(),0);
@@ -126,8 +132,27 @@ function result(name,data,admin){
     assert.equal(await admin.locator('.comment-review-card').count(),1);
     assert.equal(await admin.getByRole('button',{name:'删除评论'}).count(),0);
     await admin.locator('[data-comment-filter]').selectOption('deleted');
+    await admin.locator('.comment-point:not([open]) > summary').click();
     await admin.locator('.comment-review-card').waitFor();
     assert.equal(await admin.locator('.comment-review-text').textContent(),text);
+    // The same point can occur on multiple queue pages.
+    await admin.evaluate(async()=>{
+      const section=document.querySelector('#commentReview').cloneNode(true);
+      section.removeAttribute('data-mounted');
+      section.querySelector('[data-comment-queue]').replaceChildren();
+      document.querySelector('#commentReview').replaceWith(section);
+      window.tuhuiComments.mountAdmin(section,{callFunction:async({data})=>({ok:true,
+        items:(data.cursor?['四川大学']:['四川大学','文殊院']).map((pointName,i)=>({pointName,id:(data.cursor||'a')+i,status:'deleted',text:pointName})),
+        nextCursor:data.cursor?null:'b'})});
+    });
+    await admin.locator('.comment-point').nth(1).waitFor();
+    assert.match(await point.first().innerText(),/2 条/);
+    await point.first().click();
+    assert.equal(await admin.locator('.comment-review-card:visible').count(),2);
+    await point.last().click();
+    assert.equal(await admin.locator('.comment-review-card:visible').count(),1);
+    await point.last().click();
+    assert.equal(await admin.locator('.comment-review-card:visible').count(),0);
     listPage=[{id:'p1',nickname:'读者',text:'第1条',createdAt:1000},{id:'p2',nickname:'读者',text:'第2条',createdAt:2000}];
     const refresh=area.locator('[data-comments-refresh]');
     await refresh.click();await area.getByText('第1条',{exact:true}).waitFor();

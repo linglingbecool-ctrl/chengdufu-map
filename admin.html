@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>馆员审核台｜舆上·成都</title>
   <meta name="description" content="“舆上蜀”系列之“舆上·成都”公众城市记忆馆员审核台：查看自动登记结果并进行馆员人工审核。">
-  <link rel="stylesheet" href="./admin.css?v=20261209-compact">
+  <link rel="stylesheet" href="./admin.css?v=20261209-points">
   <link rel="stylesheet" href="./comments.css?v=20261020-comments01">
   <script
     src="https://static.cloudbase.net/cloudbase-js-sdk/2.27.1/cloudbase.full.js"
@@ -74,11 +74,10 @@
         <div class="overview-heading">
           <button class="btn ghost" type="button" data-comment-queue-refresh>刷新评论</button>
         </div>
-        <p>读者发表评论后直接公开。馆员可查看全部评论并删除；删除后公众不可见，后台记录保留。</p>
+        <p>点击点位查看评论。删除后仅后台可见。</p>
         <div class="comment-review-controls"><label>评论状态<select data-comment-filter><option value="all">全部评论</option><option value="approved">已发布</option><option value="deleted">已删除</option><option value="pending">历史待公开</option><option value="rejected">历史未公开</option></select></label></div>
         <p data-comment-queue-status role="status" aria-live="polite">正在验证馆员身份…</p>
         <div data-comment-queue></div>
-        <button class="btn ghost" type="button" data-comment-queue-more hidden>加载更多评论</button>
       </details>
       <details class="admin-fold secondary"><summary>投稿总览</summary>
       <section class="submission-overview">
@@ -200,7 +199,7 @@
     </article>
   </template>
 
-  <script src="./comments.js?v=20261021-direct-comments01"></script>
+  <script src="./comments.js?v=20261209-points"></script>
   <script src="./admin.js?v=20261209-compact"></script>
 </body>
 </html>
