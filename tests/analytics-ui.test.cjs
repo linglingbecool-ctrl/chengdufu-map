@@ -12,6 +12,8 @@ const stub=`window.cloudbase={init:()=>({auth:()=>({anonymousAuthProvider:()=>({
   await page.waitForFunction(()=>document.querySelector('#analyticsPv').textContent==='125');
   assert.equal(await page.locator('#analyticsUv').textContent(),'47');
   assert.equal(await page.evaluate(()=>localStorage.getItem('tuhui-analytics-excluded-v1')),'1');
+  assert.equal(await page.locator('[data-scope=awaiting][aria-pressed=true] #pendingCount').textContent(),'15');
+  await page.getByText('网站访问统计',{exact:true}).click();
   await page.locator('.analytics-days summary').click();
   assert.equal(await page.locator('#analyticsDays tr').count(),2);
   await page.screenshot({path:'/private/tmp/tuhui-analytics-desktop.png'});

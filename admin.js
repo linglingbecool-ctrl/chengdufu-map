@@ -15,7 +15,7 @@ let checkingStats = false;
 let queueGeneration = 0;
 let hasMore = false;
 let queueOffset = 0;
-let recordScope = "all";
+let recordScope = "awaiting";
 const scopeLabels = { all: "全部投稿", awaiting: "待审核", published: "已公开", rejected: "不予公开" };
 let observedTotal = null;
 let unseenCount = 0;
@@ -220,6 +220,7 @@ function renderStats(nextStats, notify = false) {
     return;
   }
   stats = nextStats;
+  document.querySelector("#pendingCount").textContent = stats.awaiting;
   for (const [id, key] of Object.entries(fields)) document.getElementById(id).textContent = stats[key].toLocaleString("zh-CN");
   const updated = new Date(stats.updatedAt);
   document.querySelector("#statsUpdated").textContent = Number.isNaN(updated.getTime()) ? "累计数据已更新" :
@@ -285,7 +286,7 @@ async function checkSubmissionStats() {
     if (loadingQueue || generation !== queueGeneration || !adminVerified) return;
     renderStats(result.stats, true);
     if (Date.now() - analyticsLoadedAt > 60000) void loadAnalytics();
-    setConnectionState("ok", "CloudBase 已连接 · 馆员身份验证通过", `待审核 ${stats?.awaiting ?? "—"} 条；页面自动检查新投稿。`);
+    setConnectionState("ok", "馆员已登录", "");
   } catch {
     if (adminVerified) document.querySelector("#statsUpdated").textContent = "自动更新失败，显示上次成功统计；稍后自动重试。";
   } finally {
@@ -336,8 +337,10 @@ async function loadReviewQueue({ append = false, scope = recordScope } = {}) {
       newSubmissions.hidden = true;
       document.title = baseTitle;
     }
-    setConnectionState("ok", "CloudBase 已连接 · 馆员身份验证通过", `待审核 ${stats?.awaiting ?? "—"} 条，当前查看${scopeLabels[recordScope]}。`);
-    document.querySelector("#queueCount").textContent = `当前分类共 ${result.matchingCount ?? queue.length} 条，已加载 ${queue.length} 条${hasMore ? "，可继续加载更多" : ""}。审核后的原文、照片和审核结果继续保留。`;
+    setConnectionState("ok", "馆员已登录", "");
+    document.querySelector("#queueCount").textContent = hasMore
+      ? `已加载 ${queue.length} / ${result.matchingCount ?? "—"} 条`
+      : `共 ${queue.length} 条`;
     renderCards();
     loadMoreButton.hidden = !hasMore;
     // 当前小规模审核台使用30秒轮询；浏览器休眠会暂停。
@@ -422,18 +425,18 @@ function createReviewCard(item) {
     : "medium";
 
   fragment.querySelector(".review-point").textContent =
-    `${item.pointName || "未知点位"} · ${item.materialType || "投稿"}`;
+    item.pointName || "未知点位";
 
   fragment.querySelector(".review-time").textContent =
-    item.approximateTime || "时间未注明";
+    [item.approximateTime, "投稿于 " + formatRecordTime(item.createdAt)].filter(Boolean).join(" · ");
 
   fragment.querySelector(".review-badges").innerHTML = `
     <span class="badge ${item.status === "approved" ? "pass" : item.status === "rejected" ? "reject" : "review"}">${recordStatus(item)}</span>
     <span class="badge ${suggestion}">
-      ${suggestion.toUpperCase()}
+      ${({pass:"建议通过",review:"重点复核",reject:"建议拒绝"})[suggestion]}
     </span>
     <span class="badge ${riskLevel}">
-      风险 ${riskLevel.toUpperCase()}
+      ${({low:"低",medium:"中",high:"高"})[riskLevel]}风险
     </span>
   `;
 
@@ -557,7 +560,7 @@ function createReviewCard(item) {
     </div>
     <div class="score-box">
       <span>初筛状态</span>
-      <strong>${suggestion.toUpperCase()}</strong>
+      <strong>${({pass:"建议通过",review:"重点复核",reject:"建议拒绝"})[suggestion]}</strong>
     </div>
   `;
 
@@ -591,6 +594,12 @@ function createReviewCard(item) {
     ["点位无关", risks.irrelevant]
   ];
 
+  const rights = fragment.querySelector(".rights-line");
+  rights.textContent = [item.consentToPublish ? "已同意公开" : "未同意公开", item.rightsConfirmed ? "权利已确认" : "权利未确认"].join(" · ");
+  if (!item.consentToPublish || !item.rightsConfirmed) rights.classList.add("risk-hit");
+  if (riskLevel === "high" || suggestion === "reject" || riskItems.some(([, hit]) => hit)) {
+    fragment.querySelector(".ai-panel").open = true;
+  }
   fragment.querySelector(".risk-grid").innerHTML = riskItems
     .map(
       ([label, hit]) => `
@@ -619,7 +628,7 @@ function createReviewCard(item) {
   if (completed) {
     fragment.querySelector(".review-note").remove();
     fragment.querySelector(".review-actions").remove();
-    fragment.querySelector(".human-review__help").textContent = "本条投稿已完成终审，原始材料和审核结果保留在此处供查阅。";
+    fragment.querySelector(".human-review__help").textContent = "本条投稿已完成终审。";
   } else {
     bindReviewActions(card, item);
   }
@@ -741,7 +750,8 @@ viewNewButton.addEventListener("click", () => {
   const panel = document.querySelector("#reviewPanel");
   panel.open = true;
   panel.scrollIntoView({ block: "start" });
-  loadReviewQueue();
+  suggestionFilter.value = "all";
+  loadReviewQueue({ scope: "awaiting" });
 });
 loadMoreButton.addEventListener("click", () => loadReviewQueue({ append: true }));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkSubmissionStats(); });

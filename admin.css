@@ -215,3 +215,33 @@ button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible
 .admin-fold[open]>summary{margin-bottom:16px}
 #reviewPanel>summary{border-bottom:1px solid var(--line)}
 .analytics-overview .stat-card small:not(#analyticsTodayUv),.analytics-note:not(#analyticsPages),#analyticsStatus:empty{display:none}
+
+.admin-header__inner{padding-block:14px}
+.admin-header h1{font-size:1.55rem;margin:0}
+.admin-main{padding-top:12px}
+.status-panel{padding:10px 14px;margin-bottom:12px;gap:4px;font-size:.9rem}
+#authMessage:empty,.card-status:empty,.human-review__help:empty{display:none}
+.record-filters{margin-bottom:10px}
+.toolbar,.filter-control{display:flex;align-items:center;flex-direction:row;gap:8px}
+.filter-control,.filter-control select{width:auto;min-width:0}
+.filter-control select{min-height:44px}
+.review-grid{display:block}
+.review-card__top,.user-panel,.human-review{padding:14px 18px}
+.review-point{font-size:1.25rem}
+.review-time{font-size:.88rem;font-weight:400;color:var(--ink-soft)}
+.user-panel>.panel-label,.human-review>.panel-label{display:none}
+.review-card summary{cursor:pointer;line-height:44px;font-weight:700}
+.ai-panel{border-left:0;border-top:1px solid var(--line);padding:0 18px}
+.ai-panel[open]{padding-bottom:14px}
+.rights-line{margin:10px 0 0;font-size:.94rem}
+.user-panel{padding-bottom:0}
+.review-note{margin:0 0 10px}
+.review-note textarea{font:inherit;font-size:1rem}
+.secondary{border-top:1px solid var(--line);margin-bottom:0;padding-block:6px}
+.secondary>summary{font-size:1.1rem}
+@media(max-width:560px){
+ .review-card__top{gap:8px}
+ .review-actions{gap:6px}
+ .review-actions .action-btn{flex:1;padding-inline:4px;min-height:44px}
+ .toolbar{flex-wrap:wrap}
+}
