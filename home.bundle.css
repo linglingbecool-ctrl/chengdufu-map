@@ -7774,3 +7774,25 @@ body.scene-overlay-open {
 .comment-review-card label{display:grid;gap:7px}.comment-review-card .review-actions{margin-top:12px}
 .comment-review-author{color:#726650;font-size:.9rem}.comment-review-text{font-size:1.1rem}
 @media(max-width:600px){.memory-comments{margin:16px 12px;padding-top:12px}.comment-review-card{padding:14px}}
+/* Keep replies to a single indent, including replies to other replies. */
+.comment-thread{padding-top:6px;border-bottom:1px solid #dfd3bc}
+.comment-thread .memory-comment{border:0;overflow-wrap:anywhere;padding:10px 0 3px;scroll-margin-block:18px}
+.comment-thread .memory-comment:focus{outline:2px solid #b59150;outline-offset:3px;border-radius:4px}
+.memory-comment strong,.comment-target strong,.comment-review-card blockquote{overflow-wrap:anywhere;min-width:0}
+.comment-address,.comment-removed{font-size:.9em;font-weight:400;color:#705f48}
+.comment-replies{margin:0 0 12px clamp(8px,3vw,28px);padding:0 12px;border-left:2px solid #b9caba;background:#315c5308}
+.comment-replies .memory-comment+.memory-comment{border-top:1px solid #315c531f}
+.memory-comment .comment-reply,.memory-comments :is([data-toggle-replies],[data-older],[data-cancel-reply]){cursor:pointer;font:inherit;font-size:.9rem;color:#28594e;background:transparent;border:0;padding:5px 8px;min-width:44px;min-height:44px}
+.memory-comment .comment-reply{margin-left:-8px}
+.memory-comments :is(.comment-reply,[data-toggle-replies],[data-older],[data-cancel-reply]):hover{text-decoration:underline;text-underline-offset:4px}
+.comment-target:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.9rem;color:#315c53}
+.comment-target button{flex:none}
+.memory-comment-form{min-width:0;grid-template-columns:minmax(0,1fr)}
+.comment-review-card.is-reply{margin-left:clamp(10px,3vw,32px);border-left:3px solid #638577}
+.comment-review-card blockquote{margin:8px 0;padding:8px 12px;background:#f5f0e5;white-space:pre-wrap}
+.has-unread-replies{position:relative}
+.has-unread-replies::after{content:"";position:absolute;top:2px;right:1px;width:8px;height:8px;border-radius:50%;background:#bc3524;box-shadow:0 0 0 2px #fff7e7}
+.my-memory-stats .has-unread-replies::after{top:8px;right:8px}
+[data-my-replies] [data-personal-list]{display:grid;gap:12px}
+[data-my-replies] .memory-post-comment-link{margin:8px 0 0}
+@media(max-width:480px){.comment-replies{padding-inline:9px}.comment-replies .memory-comment-actions{gap:2px}.comment-replies .memory-comment-actions button{margin-left:auto}}

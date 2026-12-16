@@ -26,16 +26,63 @@ async function receivedCounts(posts, ownerIds) {
 }
 
 const sentFilter = ownerIds => ({ status: "approved", userId: db.command.in(ownerIds) });
+const replyFilter = ids => ({ status: "approved", replyToUserId: db.command.in(ids), userId: db.command.nin(ids) });
+const validCommentId = id => typeof id === "string" && /^\d{13}-[a-f0-9]{32}$/.test(id);
+
+async function publicPostsFor(batch) {
+  const result = await db.collection("contributions").where({
+    _id: db.command.in([...new Set(batch.map(c => c.memoryId))]),
+    status: "approved", rightsConfirmed: true, consentToPublish: true
+  }).limit(batch.length).get();
+  if (!Array.isArray(result?.data)) throw new Error("原帖读取失败");
+  return new Map(result.data.map(p => [p._id, p]));
+}
+
+async function replySummary(ownerIds, full) {
+  const filter = replyFilter(ownerIds);
+  if (!full) filter.replyRead = false;
+  let count = 0, unread = 0;
+  // Only scan this reader's small inbox, 50 references per page. For high-volume
+  // accounts use an indexed summary per public post. Home only needs one match.
+  while (true) {
+    const page = await db.collection("memoryComments").where(filter).orderBy("_id", "desc")
+      .field({ _id: true, memoryId: true, replyRead: true }).limit(50).get();
+    if (!Array.isArray(page?.data)) throw new Error("回复统计读取失败");
+    if (!page.data.length) break;
+    const posts = await publicPostsFor(page.data);
+    for (const c of page.data) {
+      if (!posts.has(c.memoryId)) continue;
+      count++;
+      if (!c.replyRead) unread++;
+    }
+    if (page.data.length < 50 || (!full && unread)) break;
+    filter._id = db.command.lt(page.data[49]._id);
+  }
+  return { unreadReplies: unread, ...(full ? {replyCount: count} : {}) };
+}
+
+async function readReplies(ids, ownerIds) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 20 || !ids.every(validCommentId))
+    return { ok: false, message: "回复编号无效。" };
+  const result = await db.collection("memoryComments").where({
+    ...replyFilter(ownerIds), _id: db.command.in(ids), replyRead: false
+  }).update({ replyRead: true });
+  if (!result || result.code) throw new Error("已读状态暂未保存");
+  return { ok: true };
+}
 
 async function personalCommentPage(event, ownerIds) {
   const sent = event.view === "sentComments";
+  const replies = event.view === "replies";
   const { memoryId, cursor = "" } = event;
-  if ((!sent && (typeof memoryId !== "string" || !/^[\w-]{1,128}$/.test(memoryId))) ||
-      typeof cursor !== "string" || (cursor && !/^\d{13}-[a-f0-9]{32}$/.test(cursor))) {
+  if ((!sent && !replies && (typeof memoryId !== "string" || !/^[\w-]{1,128}$/.test(memoryId))) ||
+      (cursor !== "" && !validCommentId(cursor))) {
     return { ok: false, message: "留言参数无效。" };
   }
   let filter;
-  if (sent) {
+  if (replies) {
+    filter = replyFilter(ownerIds);
+  } else if (sent) {
     filter = sentFilter(ownerIds);
   } else {
     const result = await db.collection("contributions").doc(memoryId).get();
@@ -49,13 +96,22 @@ async function personalCommentPage(event, ownerIds) {
   if (!Array.isArray(page?.data)) throw new Error("留言读取失败");
   const batch = page.data.slice(0, 20);
   const items = batch.map(({ _id: id, nickname, text, createdAt }) => ({ id, nickname, text, createdAt }));
-  if (sent && batch.length) {
-    const parents = await db.collection("contributions").where({
-      _id: db.command.in([...new Set(batch.map(c => c.memoryId))]),
-      status: "approved", rightsConfirmed: true, consentToPublish: true
-    }).limit(20).get();
-    if (!Array.isArray(parents?.data)) throw new Error("原帖读取失败");
-    const publicPosts = new Map(parents.data.map(p => [p._id, p]));
+  if ((sent || replies) && batch.length) {
+    const publicPosts = await publicPostsFor(batch);
+    if (replies) {
+      const targets = await db.collection("memoryComments").where({
+        ...sentFilter(ownerIds), _id: db.command.in([...new Set(batch.map(c => c.replyToId))])
+      }).limit(20).get();
+      if (!Array.isArray(targets?.data)) throw new Error("对话读取失败");
+      const originals = new Map(targets.data.map(c => [c._id, c]));
+      const visible = batch.flatMap((c, i) => {
+        const post = publicPosts.get(c.memoryId), target = originals.get(c.replyToId);
+        if (!post) return [];
+        return [{ ...items[i], memoryId: c.memoryId, pointName: post.pointName || "城市记忆",
+          unread: !c.replyRead, excerpt: target?.memoryId === c.memoryId ? Array.from(target.text).slice(0, 64).join("") : "" }];
+      });
+      return { ok: true, items: visible, nextCursor: page.data.length > 20 ? batch[19]._id : null };
+    }
     batch.forEach((c, i) => {
       const parent = publicPosts.get(c.memoryId);
       if (!parent) return; // Keep only the author's own comment when the original is no longer public.
@@ -91,7 +147,9 @@ exports.main = async (event = {}) => {
     if (!Array.isArray(links?.data)) throw new Error("账号关联读取失败，请重试。");
     if (links.data.length > 50) throw new Error("关联浏览器较多，请联系馆员协助读取全部记录。");
     const ownerIds = [...new Set([callerId, ...(links.data || []).map(link => link.sourceUid).filter(Boolean)])];
-    if (event.view === "receivedComments" || event.view === "sentComments") return await personalCommentPage(event, ownerIds);
+    if (event.view === "unreadReplies") return { ok: true, ...await replySummary(ownerIds, false) };
+    if (event.view === "readReplies") return await readReplies(event.ids, ownerIds);
+    if (["receivedComments", "sentComments", "replies"].includes(event.view)) return await personalCommentPage(event, ownerIds);
     const data = [];
     for (const userId of ownerIds) {
       let cursor = "";
@@ -121,6 +179,11 @@ exports.main = async (event = {}) => {
         if (!Number.isSafeInteger(result?.total)) throw new Error("留言数量读取失败");
         sentCount = result.total;
       } catch (error) { console.warn("Sent comment count unavailable", error); sentCount = null; }
+    }
+    let replies = {};
+    if (event.includeReplies === true) {
+      try { replies = await replySummary(ownerIds, event.includeReceivedCounts === true); }
+      catch (error) { console.warn("Reply counts unavailable", error); }
     }
     const numbered = await numbers.decorate(db, callerId, data);
     const items = data.map((item) => ({
@@ -212,6 +275,7 @@ exports.main = async (event = {}) => {
       },
       badges,
       badgeNumbers: numbered.badges,
+      ...replies,
       ...(sentCount !== undefined ? {sentCount} : {}),
       ...(commentCounts !== undefined ? { receivedCounts: commentCounts } : {}),
       items

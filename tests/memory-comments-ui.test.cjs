@@ -24,14 +24,17 @@ function result(name,data,admin){
   if(name==='memoryComments'){
     if(data.action==='submit'){
       attempts.push(data.requestId);
-      if(!saved.some(c=>c.requestId===data.requestId))saved.push({...data,id:'1792483000000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',status:'approved',createdAt:1792483000000});
+      const parent=saved.find(c=>c.id===data.replyToId);
+      const now=1792483000000+saved.length;
+      if(!saved.some(c=>c.requestId===data.requestId))saved.push({...data,id:now+'-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',status:'approved',createdAt:now,
+        ...(parent?{threadId:parent.threadId||parent.id,replyToName:parent.nickname}:{})});
       if(lostOnce){lostOnce=false;throw Error('模拟响应中断');}
-      return {ok:true,status:'approved',message:'评论已发表。'};
+      return {ok:true,id:saved.find(c=>c.requestId===data.requestId).id,status:'approved',message:parent?'回复已发表。':'评论已发表。'};
     }
     if(data.action==='list'&&failList){failList=false;throw Error('模拟列表失败');}
     if(data.action==='list'&&listPage){return {ok:true,items:[listPage[data.cursor?1:0]],nextCursor:data.cursor?null:'next'};}
-    if(data.action==='list')return {ok:true,items:saved.filter(c=>c.status==='approved'),nextCursor:null};
-    if(data.action==='queue'){assert(admin);return {ok:true,items:saved.filter(c=>data.status==='all'||c.status===data.status).map(c=>({...c,pointName:'四川大学',parentPublic:true,parentText:'用于本地自检的原帖正文。'})),nextCursor:null};}
+    if(data.action==='list')return {ok:true,items:saved.filter(c=>c.status==='approved').reverse(),nextCursor:null};
+    if(data.action==='queue'){assert(admin);return {ok:true,items:saved.filter(c=>data.status==='all'||c.status===data.status).reverse().map(c=>({...c,pointName:'四川大学',parentPublic:true,parentText:'用于本地自检的原帖正文。'})),nextCursor:null};}
     if(data.action==='delete'){assert(admin);saved.find(c=>c.id===data.id).status='deleted';return {ok:true,status:'deleted'};}
   }
   if(name==='getReviewQueue')return {ok:true,items:[],stats:{total:0,published:0,notPublished:0,awaiting:0,rejected:0,other:0},matchingCount:0};
@@ -64,7 +67,7 @@ function result(name,data,admin){
       myContributionData={items:['a','b'].map(id=>({id,status:'approved',pointName:'九眼桥',originalContent:'投稿'+id})),sentCount:2,receivedCounts:{a:21,b:0}};
       cloudApp={callFunction:async({name,data})=>{
         if(name==='getMyContributions'&&data.view==='sentComments')return {result:{ok:true,items:[data.cursor?{text:'原帖撤下的留言',createdAt:1000}:{id:'sent1',memoryId:'post2',pointName:'九眼桥',excerpt:'第二篇文章',text:'<i>我写的评论</i>',createdAt:2000}],nextCursor:data.cursor?null:'next'}};
-        if(name==='getPublicMemories')return {result:{ok:true,memories:[{id:'post2',status:'approved',pointName:'九眼桥',originalContent:'第二篇文章',pointId:'jiuyanqiao'}]}};
+        if(name==='getPublicMemories')return {result:{ok:true,memories:['post2','a'].map(id=>({id,status:'approved',pointName:'九眼桥',originalContent:id==='post2'?'第二篇文章':'投稿a',pointId:'jiuyanqiao'}))}};
         if(name==='memoryComments')return {result:{ok:true,items:[]}};
         if(name!=='getMyContributions'||data.view!=='receivedComments'||data.memoryId!=='a')throw Error('留言对应的帖子有误');
         return {result:{ok:true,items:[{id:data.cursor||'first',nickname:'访客',text:data.cursor?'较早的留言':'<b>读者的留言</b>',createdAt:1000}],nextCursor:data.cursor?null:'second'}};
@@ -98,6 +101,30 @@ function result(name,data,admin){
       assert(await sent.isVisible());assert.equal(await sent.locator('article').count(),2);
     }
     await mine.locator('[data-my-filter="received"]').click();
+    await mine.evaluate(()=>{
+      const call=cloudApp.callFunction;
+      const reply={id:'1792483000001-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',nickname:'小陈',createdAt:1792483000001,text:'我还记得那家面馆。',unread:true,memoryId:'post2',pointName:'九眼桥',excerpt:'东门外的面馆'};
+      cloudApp.callFunction=async req=>{
+        if(req.data.view==='replies')return {result:{ok:true,items:[reply]}};
+        if(req.data.view==='readReplies'){window.seen=req.data.ids;return {result:{ok:true}};}
+        if(req.name==='memoryComments'&&req.data.focusId)return {result:{ok:true,items:[{...reply,id:req.data.focusId}]}};
+        return call(req);
+      };
+      Object.assign(myContributionData,{replyCount:1,unreadReplies:1});renderMyMemoryPanel();
+    });
+    await mine.locator('#myMemoryButton.has-unread-replies').waitFor({state:'attached'});
+    await mine.locator('[data-my-filter="replies"].has-unread-replies').click();
+    await mine.getByText('小陈 回复了你').waitFor();
+    await mine.waitForFunction(()=>window.seen?.length===1&&!document.querySelector('.has-unread-replies'));
+    await mine.getByRole('button',{name:'查看对话'}).click();
+    await mine.locator('.memory-comments .memory-comment:focus').waitFor();
+    await mine.getByRole('button',{name:'← 返回我的留言'}).click();
+    await mine.locator('[data-my-filter="received"]').click();
+    await mine.locator('[data-received-for="a"] summary').click();
+    await mine.locator('[data-compose-reply]').click();
+    await mine.locator('.comment-target:not([hidden])').waitFor();
+    assert(await mine.locator('.memory-comments textarea').evaluate(el=>el===document.activeElement));
+    await mine.getByRole('button',{name:'← 返回我的留言'}).click();
     await mine.evaluate(()=>{myContributionData.receivedCounts=null;renderMyMemoryPanel();});
     await mine.locator('[data-retry-my-memory]').waitFor();
     await mine.evaluate(()=>{myContributionData.receivedCounts={a:0,b:0};renderMyMemoryPanel();});
@@ -198,6 +225,47 @@ function result(name,data,admin){
     await admin.locator('.comment-point:not([open]) > summary').click();
     await admin.locator('.comment-review-card').waitFor();
     assert.equal(await admin.locator('.comment-review-text').textContent(),text);
+    // Reply to a reply in the same thread. All records below are local fixtures.
+    const rootId='1792483000001-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    saved.push({id:rootId,nickname:'小林',text:'以前放学，总从望江校区东门出去吃面。',status:'approved',createdAt:1792483000001});
+    await area.locator('[data-comments-refresh]').click();
+    await area.locator('[data-reply]').click();
+    await editor.fill('是不是东门外那家牛肉面馆？');
+    await area.locator('[data-cancel-reply]').click();
+    assert.equal(await editor.inputValue(),'是不是东门外那家牛肉面馆？');
+    await area.locator('[data-reply]').click();
+    for(const [name,body] of [['小陈','是不是东门外那家牛肉面馆？'],['小林','对！老板还记得我不吃葱。']]){
+      if(name==='小林')await area.locator('.comment-replies [data-reply]').click();
+      await area.locator('summary').click();await nick.fill(name);await editor.fill(body);await consent.check();
+      await area.getByRole('button',{name:'发表回复'}).click();
+      await area.getByText(body,{exact:true}).waitFor();
+    }
+    assert.equal(saved[2].replyToId,rootId);assert.equal(saved[3].replyToId,saved[2].id);
+    assert.equal(await area.locator('.comment-thread').count(),1);
+    assert.equal(await area.locator('.comment-replies .comment-replies').count(),0);
+    await area.locator('[data-toggle-replies]').click();
+    assert.equal(await area.locator('.comment-replies article').count(),1);
+    await area.getByText('展开全部 2 条回复').click();
+    await area.getByText('回复 小陈',{exact:true}).waitFor();
+    for(const width of [320,390,1440]){
+      await page.setViewportSize({width,height:width===1440?1000:844});
+      await area.evaluate(e=>e.scrollIntoView({block:'start'}));
+      assert(await area.evaluate(e=>e.scrollWidth<=e.clientWidth));
+      if(process.env.REPLY_PREVIEW)await page.screenshot({animations:'disabled',path:path.join(process.env.REPLY_PREVIEW,'conversation-'+width+'.png')});
+      await area.locator('[data-reply]').last().click();
+      assert(await area.evaluate(e=>e.scrollWidth<=e.clientWidth));
+      if(process.env.REPLY_PREVIEW)await page.screenshot({animations:'disabled',path:path.join(process.env.REPLY_PREVIEW,'editor-'+width+'.png')});
+      await area.locator('[data-cancel-reply]').click();
+    }
+    await admin.locator('[data-comment-filter]').selectOption('all');
+    await admin.locator('.comment-point:not([open]) > summary').click();
+    await admin.locator('.is-reply blockquote').last().waitFor();
+    assert.equal(await admin.locator('.is-reply blockquote').last().textContent(),saved[2].text);
+    admin.once('dialog',d=>d.accept());
+    await admin.locator('.is-reply [data-comment-delete]').first().click();
+    await admin.getByText('评论已删除，公众不再可见，后台记录保留。',{exact:true}).waitFor();
+    assert.equal(saved[1].status,'approved');assert.equal(saved[2].status,'deleted');assert.equal(saved[3].status,'approved');
+    console.log('PASS: reply composer, cancellation, two-level thread, collapse, personal unread, deep link and individual moderation.');
     // The same point can occur on multiple queue pages.
     await admin.evaluate(async()=>{
       const section=document.querySelector('#commentReview').cloneNode(true);

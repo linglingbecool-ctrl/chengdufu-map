@@ -1143,7 +1143,24 @@ window.TUHUI_CONFIG = Object.freeze({
   "use strict";
   const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const date=x=>new Date(x).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",hour12:false});
-  const commentHtml=c=>`<article class="memory-comment"><header><strong>${esc(c.nickname)}</strong><time title="${esc(date(c.createdAt))}">${esc(new Date(c.createdAt).toLocaleDateString("zh-CN",{timeZone:"Asia/Shanghai"}))}</time></header><p>${esc(c.text)}</p></article>`;
+  function threads(items){
+    const groups=new Map();
+    for(const c of items){
+      const id=c.threadId||c.id;
+      if(!groups.has(id))groups.set(id,{id,replies:[]});
+      const group=groups.get(id);
+      if(c.threadId)group.replies.push(c);else group.root=c;
+    }
+    return [...groups.values()];
+  }
+  function commentHtml(c,post=""){
+    const target=c.replyToId?`<span class="comment-address"> 回复 ${esc(c.replyToName||"已删除的评论")}</span>`:"";
+    const action=post?`data-sent-post="${esc(post)}" data-focus-comment="${esc(c.id)}" data-compose-reply`:"data-reply";
+    return `<article class="memory-comment" data-comment-id="${esc(c.id)}" tabindex="-1">
+      <header><strong>${esc(c.nickname)}${target}</strong><time title="${esc(date(c.createdAt))}">${esc(new Date(c.createdAt).toLocaleDateString("zh-CN",{timeZone:"Asia/Shanghai"}))}</time></header>
+      <p>${esc(c.text)}</p><button type="button" class="comment-reply" ${action} aria-label="回复 ${esc(c.nickname)}">回复</button>
+    </article>`;
+  }
   let epoch=0;
   window.addEventListener("tuhui:account-changed",()=>{epoch++;document.querySelectorAll(".memory-comments form").forEach(f=>f.reset());});
   async function call(app,data){
@@ -1159,6 +1176,7 @@ window.TUHUI_CONFIG = Object.freeze({
     return `<section class="memory-comments" data-comment-memory="${esc(id)}" aria-label="这篇记忆的评论">
       <div class="memory-comments__heading"><h3 tabindex="-1">评论<span data-comments-count></span></h3><button type="button" data-comments-refresh>刷新</button></div>
       <form class="memory-comment-form" aria-label="发表评论">
+        <div class="comment-target" hidden><strong></strong><button type="button" data-cancel-reply>取消回复</button></div>
         <textarea name="text" rows="2" maxlength="500" required aria-label="评论内容，最多 500 字" placeholder="写评论，请勿留下电话或住址"></textarea>
         <details><summary>添加称呼（选填）</summary>
           <input id="${esc(prefix)}-name" name="nickname" maxlength="20" autocomplete="off" aria-label="公开称呼" placeholder="不填则显示“读者”">
@@ -1172,34 +1190,106 @@ window.TUHUI_CONFIG = Object.freeze({
       <div data-comments-list></div><p data-comments-status role="status" aria-live="polite"></p>
       <button type="button" data-comments-more hidden>更多评论</button></section>`;
   }
-  function mount(section,app){
+  function mount(section,app,focusId="",compose=false){
     if(!section||section.dataset.mounted)return;
     section.dataset.mounted="true";
     const current=epoch,memoryId=section.dataset.commentMemory,alive=()=>current===epoch&&section.isConnected;
     const list=section.querySelector("[data-comments-list]"),status=section.querySelector("[data-comments-status]");
     const more=section.querySelector("[data-comments-more]"),refresh=section.querySelector("[data-comments-refresh]");
     const form=section.querySelector("form"),outcome=section.querySelector("[data-comment-result]");
-    let cursor=null,loading=false,sending=false,request=null,items=[],reloadRequested=false;
-    async function load(append=false){
+    const target=form.querySelector(".comment-target"),submit=form.querySelector("[type=submit]");
+    let cursor=null,loading=false,sending=false,request=null,items=[],reloadRequested=false,replyTo=null;
+    const roots=new Map(),expanded=new Set(),older=new Map();
+    const findCard=id=>Array.from(list.querySelectorAll("[data-comment-id]")).find(el=>el.dataset.commentId===id);
+    function edit(c,focus=true){
+      replyTo=c;
+      const card=c&&findCard(c.id);
+      if(card)card.append(form);else section.insertBefore(form,list);
+      target.hidden=!c;
+      target.querySelector("strong").textContent=c?"回复 "+c.nickname:"";
+      submit.textContent=c?"发表回复":"发表";
+      form.setAttribute("aria-label",c?"回复 "+c.nickname:"发表评论");
+      form.elements.text.placeholder=c?"写下你的回复":"写评论，请勿留下电话或住址";
+      if(focus){form.elements.text.focus({preventScroll:true});form.scrollIntoView({block:"center"});}
+    }
+    function render(){
+      // Detach the single composer before replacing a thread so drafts survive refreshes.
+      section.insertBefore(form,list);
+      list.innerHTML=threads(items).map(({id,root,replies})=>{
+        const open=expanded.has(id);
+        const first=root||roots.get(id);
+        const hasMore=older.has(id)?older.get(id):cursor&&id<cursor;
+        const shown=open?replies.slice().reverse():replies.slice(0,1);
+        return `<div class="comment-thread" data-thread="${esc(id)}">
+          ${first?commentHtml(first):'<p class="comment-removed">原评论已删除</p>'}
+          ${replies.length?`<div class="comment-replies">
+            ${shown.map(c=>commentHtml(c)).join("")}
+            ${open&&hasMore?`<button type="button" data-older>查看更早回复</button>`:""}
+            ${replies.length>1||hasMore?`<button type="button" data-toggle-replies aria-expanded="${open}">${open?"收起回复":hasMore?"展开更多回复":"展开全部 "+replies.length+" 条回复"}</button>`:""}
+          </div>`:""}</div>`;
+      }).join("");
+      if(replyTo)edit(replyTo,false);
+      section.querySelector("[data-comments-count]").textContent=items.length&&!cursor?`（${items.length}）`:"";
+      more.hidden=!cursor;
+    }
+    async function load(append=false,focus="",threadId=""){
       if(loading){if(!append)reloadRequested=true;return;}loading=true;more.disabled=refresh.disabled=true;status.textContent="正在读取评论…";
       try{
-        const result=await call(app,{action:"list",memoryId,cursor:append?cursor||"":""});
+        const data={action:"list",memoryId,cursor:append?cursor||"":""};
+        if(threadId){data.threadId=threadId;data.cursor=older.get(threadId)||"";}
+        if(focus)data.focusId=focus;
+        const result=await call(app,data);
         if(!alive())return;
         if(!Array.isArray(result.items))throw Error("评论列表读取失败。");
-        items=append?[...items,...result.items]:result.items;cursor=result.nextCursor;
+        if(!append){roots.clear();expanded.clear();older.clear();}
+        if(threadId){older.set(threadId,result.nextCursor);expanded.add(threadId);}
+        else cursor=result.nextCursor;
+        for(const c of result.roots||[])roots.set(c.id,c);
+        items=append?[...items,...result.items]:result.items;
         items=[...new Map(items.map(c=>[c.id,c])).values()];
-        list.innerHTML=items.map(commentHtml).join("");
-        section.querySelector("[data-comments-count]").textContent=items.length&&!cursor?`（${items.length}）`:"";
+        if(append||focus)items.sort((a,b)=>b.id.localeCompare(a.id));
+        const selected=items.find(c=>c.id===focus);
+        if(selected?.threadId)expanded.add(selected.threadId);
+        if(replyTo)expanded.add(replyTo.threadId||replyTo.id);
+        render();
         status.textContent=items.length?"":"暂无评论";
-        more.hidden=!cursor;
+        if(focus){
+          const card=findCard(focus);
+          if(card&&compose&&focus===focusId){edit(selected);compose=false;}
+          else if(card){card.focus({preventScroll:true});card.scrollIntoView({block:"center"});}
+          else status.textContent="这条评论已不可用。";
+        }
       }catch(e){if(alive())status.textContent=`${e.message} 请点「刷新」重试。`;}
       finally{loading=false;if(alive()){more.disabled=refresh.disabled=false;if(reloadRequested){reloadRequested=false;void load();}}}
     }
     refresh.onclick=()=>load();more.onclick=()=>load(true);
-    form.onreset=()=>{form.querySelector("details").open=false;};
+    target.querySelector("button").onclick=()=>{
+      const button=findCard(replyTo?.id)?.querySelector("[data-reply]");
+      edit(null,false);outcome.textContent="";
+      (form.elements.text.value?form.elements.text:button||form.elements.text).focus();
+    };
+    list.onclick=event=>{
+      const button=event.target.closest("button");
+      if(!button||sending||loading||form.contains(button))return;
+      const id=button.closest("[data-thread]")?.dataset.thread;
+      if(button.hasAttribute("data-reply")){
+        const commentId=button.closest("[data-comment-id]").dataset.commentId;
+        const c=items.find(c=>c.id===commentId)||roots.get(commentId);
+        if(c){outcome.textContent="";edit(c);}
+      }else if(button.hasAttribute("data-older")||button.hasAttribute("data-toggle-replies")){
+        if(button.hasAttribute("data-older")||(!expanded.has(id)&&!older.has(id)&&cursor&&id<cursor)){
+          void load(true,"",id);return;
+        }
+        if(expanded.has(id))expanded.delete(id);else expanded.add(id);
+        render();
+        Array.from(list.querySelectorAll("[data-thread]")).find(el=>el.dataset.thread===id)?.querySelector("[data-toggle-replies]")?.focus();
+      }
+    };
+    form.onreset=()=>{form.querySelector("details").open=false;edit(null,false);};
     form.onsubmit=async event=>{
       event.preventDefault();if(sending||!form.reportValidity())return;
       const body={memoryId,text:form.elements.text.value.trim(),nickname:form.elements.nickname.value.trim(),consent:form.elements.consent.checked};
+      if(replyTo)body.replyToId=replyTo.id;
       if(!body.text){outcome.textContent="请先填写评论内容。";return;}
       const signature=JSON.stringify(body);
       if(request?.signature!==signature)request={signature,id:crypto.randomUUID()};
@@ -1208,40 +1298,59 @@ window.TUHUI_CONFIG = Object.freeze({
         const result=await call(app,{action:"submit",...body,requestId:request.id});
         if(!alive())return;
         form.reset();request=null;outcome.textContent=result.message||"评论已发表。";
-        await load();
+        await load(false,body.replyToId?result.id:"");
       }catch(e){if(alive())outcome.textContent=`${e.message} 文字已保留，重试不会重复提交。`;}
       finally{sending=false;if(alive())Array.from(form.elements).forEach(el=>el.disabled=false);}
     };
-    void load();
+    void load(false,focusId);
   }
   function sentCommentHtml(c){
     const original=c.memoryId ? `<button class="memory-post-comment-link" type="button" data-sent-post="${esc(c.memoryId)}">查看原帖</button>` : "";
     return `<article class="my-footprint-card memory-comment"><header><strong>${esc(c.pointName||"原帖已不可用")}</strong><time>${esc(date(c.createdAt))}</time></header>
       <p>${esc(c.text)}</p>${original ? `<p class="my-sent-excerpt">原帖 · ${esc(c.excerpt||"影像记忆")}</p>${original}` : ""}</article>`;
   }
-  function mountPersonal(section,app){
-    const sent=section.hasAttribute("data-sent-comments"), current=epoch;
+  function inboxHtml(c){
+    return `<article class="my-footprint-card memory-comment">
+      <header><strong>${esc(c.nickname)} 回复了你</strong><time>${esc(date(c.createdAt))}</time></header>
+      <p>${esc(c.text)}</p><p class="my-sent-excerpt">${esc(c.pointName)} · ${c.excerpt?"我的留言「"+esc(c.excerpt)+"」":"原留言已删除"}</p>
+      <button type="button" class="memory-post-comment-link" data-sent-post="${esc(c.memoryId)}" data-focus-comment="${esc(c.id)}">查看对话</button>
+    </article>`;
+  }
+  function mountPersonal(section,app,onRead){
+    const sent=section.hasAttribute("data-sent-comments"), replies=section.hasAttribute("data-my-replies"), current=epoch;
     const list=section.querySelector("[data-personal-list]"), more=section.querySelector("button"), status=section.querySelector("[role=status]");
     let loaded=false, busy=false, cursor="";
+    async function personal(data){
+      const response=await app.callFunction({name:"getMyContributions",data,parse:true});
+      let result=response?.result??response;if(typeof result==="string")result=JSON.parse(result);
+      if(!result?.ok)throw Error(result?.message||"留言暂时无法读取。");
+      return result;
+    }
     async function load(){
       if(busy)return;
       busy=true;more.disabled=true;status.textContent="正在读取留言…";
       try{
-        const response=await app.callFunction({name:"getMyContributions",data:{view:sent?"sentComments":"receivedComments",memoryId:section.dataset.receivedFor,cursor},parse:true});
-        let result=response?.result??response;if(typeof result==="string")result=JSON.parse(result);
-        if(!result?.ok||!Array.isArray(result.items))throw Error(result?.message||"留言暂时无法读取。");
+        const result=await personal({view:replies?"replies":sent?"sentComments":"receivedComments",memoryId:section.dataset.receivedFor,cursor});
+        if(!Array.isArray(result.items))throw Error("留言暂时无法读取。");
         if(current!==epoch||!section.isConnected)return;
-        list.insertAdjacentHTML("beforeend",result.items.map(sent?sentCommentHtml:commentHtml).join(""));
+        list.insertAdjacentHTML("beforeend",result.items.map(replies?inboxHtml:sent?sentCommentHtml:c=>commentHtml(c,section.dataset.receivedFor)).join(""));
         loaded=true;cursor=result.nextCursor||"";
-        status.textContent=list.childElementCount?"":sent?"还没有发出留言。":"暂无留言";
-        more.textContent="查看更多留言";more.hidden=!cursor;
+        status.textContent=list.childElementCount||cursor?"":replies?"还没有人回复你的留言。":sent?"还没有发出留言。":"暂无留言";
+        more.textContent=replies?"查看更多回复":"查看更多留言";more.hidden=!cursor;
+        if(replies&&!section.closest("[hidden]")){
+          const ids=result.items.filter(c=>c.unread).map(c=>c.id);
+          if(ids.length){
+            try{await personal({view:"readReplies",ids});if(current===epoch)onRead?.(ids.length);}
+            catch{status.textContent="已读状态暂未保存，重新打开后会重试。";}
+          }
+        }
       }catch(e){
         if(current!==epoch||!section.isConnected)return;
         status.textContent=e.message||"留言暂时无法读取。";more.textContent="重试";more.hidden=false;
       }finally{busy=false;more.disabled=false;}
     }
     more.onclick=load;
-    if(sent)void load();else section.ontoggle=()=>{if(section.open&&!loaded)void load();};
+    if(sent||replies)void load();else section.ontoggle=()=>{if(section.open&&!loaded)void load();};
   }
   function mountAdmin(section,app){
     if(!section||section.dataset.mounted)return;section.dataset.mounted="true";
@@ -1251,6 +1360,7 @@ window.TUHUI_CONFIG = Object.freeze({
     const render=(keepOpen=true)=>{
       const open=keepOpen?list.querySelector(".comment-point[open]")?.dataset.point:null;
       const groups=new Map();
+      const byId=new Map(items.map(c=>[c.id,c]));
       for(const item of items){
         const name=item.pointName?.trim()||"未标注点位";
         if(!groups.has(name))groups.set(name,[]);
@@ -1259,16 +1369,17 @@ window.TUHUI_CONFIG = Object.freeze({
       list.innerHTML=Array.from(groups,([name,rows])=>`
         <details class="comment-point" name="comment-point" data-point="${esc(name)}"${name===open?" open":""}>
           <summary>${esc(name)}<span>${rows.length} 条</span></summary>
-          ${rows.map(c=>`<article class="comment-review-card" data-comment-id="${esc(c.id)}">
+          ${threads(rows).map(({root,replies})=>`<div class="comment-review-thread">${[root,...replies.reverse()].filter(Boolean).map(c=>`<article class="comment-review-card${c.replyToId?" is-reply":""}" data-comment-id="${esc(c.id)}">
         <header><h3>${esc(c.pointName)}</h3><span>${esc({pending:"历史待公开",approved:c.parentPublic?"已公开":"原帖未公开",rejected:"历史未公开",deleted:"已删除"}[c.status]||c.status)}</span></header>
         <details><summary>查看原帖文字 · ${c.parentPublic?"当前公开":"当前未公开"}</summary><p>${esc(c.parentText)}</p><small>帖子编号：${esc(c.memoryId)}</small></details>
-        <p class="comment-review-author">${esc(c.nickname)} · ${esc(date(c.createdAt))}</p>
+        <p class="comment-review-author">${esc(c.nickname)}${c.replyToId?" 回复 "+esc(byId.get(c.replyToId)?.nickname||"其他读者"):""} · ${esc(date(c.createdAt))}</p>
+        ${byId.has(c.replyToId)?`<blockquote>${esc(byId.get(c.replyToId).text)}</blockquote>`:""}
         <p class="comment-review-text">${esc(c.text)}</p>
         ${c.status!=="deleted"?`<div class="review-actions"><button class="btn ghost" type="button" data-comment-delete>删除评论</button></div>`:""}
         ${c.deletedAt?`<p>删除时间：${esc(date(c.deletedAt))}</p>`:""}
         ${c.reviewedAt?`<p>历史处理时间：${esc(date(c.reviewedAt))}${c.note?` · ${esc(c.note)}`:""}</p>`:""}
         <p data-comment-review-result role="status" aria-live="polite"></p>
-      </article>`).join("")}
+      </article>`).join("")}</div>`).join("")}
         </details>`).join("");
     };
     async function load(){
@@ -3276,6 +3387,12 @@ function updateMyMemoryNav() {
 
   countElement.hidden =
     total <= 0;
+  const unread = myContributionData?.unreadReplies > 0;
+  for (const button of document.querySelectorAll('#myMemoryButton, [data-my-filter="replies"]')) {
+    button.classList.toggle("has-unread-replies", unread);
+    if (unread) button.setAttribute("aria-label", (button.id ? "我的记忆" : "回复我的") + "，有未读回复");
+    else button.removeAttribute("aria-label");
+  }
 }
 
 /**
@@ -3303,7 +3420,7 @@ async function loadMyContributions() {
           name:
             "getMyContributions",
 
-          data: { includeReceivedCounts, includeSentCount: includeReceivedCounts },
+          data: { includeReceivedCounts, includeSentCount: includeReceivedCounts, includeReplies: true },
 
           parse: true
         });
@@ -3331,6 +3448,10 @@ async function loadMyContributions() {
       result.receivedCounts = myContributionData.receivedCounts;
     if (!includeReceivedCounts && myContributionData?.sentCount !== undefined)
       result.sentCount = myContributionData.sentCount;
+    if (!includeReceivedCounts && myContributionData?.replyCount !== undefined) {
+      result.replyCount = myContributionData.replyCount;
+      result.unreadReplies = myContributionData.unreadReplies;
+    }
     myContributionData =
       result;
 
@@ -3993,8 +4114,9 @@ function renderMyMemoryPanel() {
   const receivedTotal = received ? Object.values(received).reduce((sum, n) => sum + n, 0) : null;
   const filteredItems = (myMemoryFilter === "liked" ? likedItems : items).filter(item => myMemoryFilter === "all" || myMemoryFilter === "liked" || (myMemoryFilter === "received" ? received?.[item.id] > 0 : myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
   const sent = myMemoryFilter === "sent";
-  const footprintsHtml = sent
-    ? '<div data-sent-comments><div data-personal-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></div>'
+  const replies = myMemoryFilter === "replies";
+  const footprintsHtml = sent || replies
+    ? `<div ${replies ? "data-my-replies" : "data-sent-comments"}><div data-personal-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></div>`
     : filteredItems.length
       ? filteredItems
           .map(
@@ -4128,10 +4250,10 @@ function renderMyMemoryPanel() {
     </section>
 
     <div class="my-memory-stats" role="group" aria-label="筛选我的记忆">
-      ${[["all", "留下记忆", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["sent", "我发出的留言", myContributionData.sentCount ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
+      ${[["all", "留下记忆", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["replies", "回复我的", myContributionData.replyCount ?? "—"], ["sent", "我发出的留言", myContributionData.sentCount ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
     </div>
     <section
-      class="my-memory-section" ${sent || myMemoryFilter === "received" ? "hidden" : ""}
+      class="my-memory-section" ${sent || replies || myMemoryFilter === "received" ? "hidden" : ""}
     >
       <div
         class="my-memory-section__head"
@@ -4177,16 +4299,16 @@ function renderMyMemoryPanel() {
           <p
             class="section-label"
           >
-            ${sent || myMemoryFilter === "received" ? "Comments" : "My Footprints"}
+            ${sent || replies || myMemoryFilter === "received" ? "Comments" : "My Footprints"}
           </p>
 
           <h3>
-            ${sent ? "我发出的留言" : myMemoryFilter === "received" ? "收到留言的投稿" : "我的足迹"}
+            ${replies ? "回复我的" : sent ? "我发出的留言" : myMemoryFilter === "received" ? "收到留言的投稿" : "我的足迹"}
           </h3>
         </div>
 
         <span>
-          ${sent ? "" : `共 ${filteredItems.length} 份`}
+          ${sent || replies ? "" : `共 ${filteredItems.length} 份`}
         </span>
       </div>
 
@@ -4199,9 +4321,15 @@ function renderMyMemoryPanel() {
   `;
   const retry = contentElement.querySelector("[data-retry-my-memory]");
   if (retry) retry.onclick = openMyMemoryPanel;
-  contentElement.querySelectorAll("[data-received-for], [data-sent-comments]").forEach(section => window.tuhuiComments.mountPersonal(section, cloudApp));
-  const sentList = contentElement.querySelector("[data-sent-comments]");
-  if (sentList) sentList.onclick = event => {
+  updateMyMemoryNav();
+  contentElement.querySelectorAll("[data-received-for], [data-sent-comments], [data-my-replies]").forEach(section => {
+    window.tuhuiComments.mountPersonal(section, cloudApp, count => {
+      if (!myContributionData) return;
+      myContributionData.unreadReplies = Math.max(0, (myContributionData.unreadReplies || 0) - count);
+      updateMyMemoryNav();
+    });
+  });
+  contentElement.querySelector(".my-footprints").onclick = event => {
     const button = event.target.closest("[data-sent-post]");
     if (!button) return;
     closeMyMemoryPanel();
@@ -4313,6 +4441,20 @@ function closeMyMemoryPanel() {
 }
 
 function bindMyMemoryButtons() {
+  // On returning to the tab check for replies without reloading photos or posts.
+  document.addEventListener("visibilitychange", async () => {
+    const data = myContributionData;
+    if (document.hidden || !data || !cloudReady || document.querySelector("#myMemoryPanel")?.hidden === false) return;
+    try {
+      const result = normalizeFunctionResult(await cloudApp.callFunction({
+        name: "getMyContributions", data: {view: "unreadReplies"}, parse: true
+      }));
+      if (result?.ok && data === myContributionData && Number.isInteger(result.unreadReplies)) {
+        data.unreadReplies = result.unreadReplies;
+        updateMyMemoryNav();
+      }
+    } catch { /* Opening My Memories also refreshes the inbox. */ }
+  });
   [
     "#myMemoryButton",
     "#myMemoryHeroButton"
@@ -4854,7 +4996,7 @@ function renderPublicFeed(key = "", restorePosition = false) {
 let publicArchiveSelectedPost = "";
 function renderPublicMemoryPlaces(restorePosition = false) { renderPublicFeed("", restorePosition); }
 function showPublicMemoryPlace(key) { renderPublicFeed(key); }
-function showPublicMemoryPost(id) {
+function showPublicMemoryPost(id, focusComment = "") {
   const memory = findPublicMemory(id); if (!memory) return;
   const panel = document.querySelector("#publicMemoryPanel"), content = panel.querySelector("#publicMemoryPanelContent");
   publicArchivePlaceScroll = content.scrollTop; publicArchiveSelectedPost = id;
@@ -4864,7 +5006,8 @@ function showPublicMemoryPost(id) {
   panel.querySelector("#publicMemoryPanelSummary").textContent = "一段真实经历，一份成都记忆";
   content.innerHTML = renderPublicArchiveCards(allPoints.find(p=>p.id===memory.pointId) || {nameModern:memory.pointName}, [memory]);
   content.scrollTop = 0; back.focus();
-  window.tuhuiComments?.mount(content.querySelector(".memory-comments"),cloudApp);
+  window.tuhuiComments?.mount(content.querySelector(".memory-comments"),cloudApp,focusComment,
+    publicArchiveReturnFocus?.hasAttribute("data-compose-reply"));
 }
 
 
@@ -4925,7 +5068,7 @@ async function openPublicMemoryPanel(point, trigger, postId = "") {
   const back = panel.querySelector("[data-public-back]");
   back.textContent = postId ? "← 返回我的留言" : "← 返回帖子";
   if (postId) {
-    if (loaded && findPublicMemory(postId)) showPublicMemoryPost(postId);
+    if (loaded && findPublicMemory(postId)) showPublicMemoryPost(postId, trigger?.dataset.focusComment);
     else {
       panel.querySelector(".public-feed-controls").hidden = true;
       back.hidden = false;

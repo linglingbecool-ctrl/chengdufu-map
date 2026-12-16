@@ -1951,6 +1951,12 @@ function updateMyMemoryNav() {
 
   countElement.hidden =
     total <= 0;
+  const unread = myContributionData?.unreadReplies > 0;
+  for (const button of document.querySelectorAll('#myMemoryButton, [data-my-filter="replies"]')) {
+    button.classList.toggle("has-unread-replies", unread);
+    if (unread) button.setAttribute("aria-label", (button.id ? "我的记忆" : "回复我的") + "，有未读回复");
+    else button.removeAttribute("aria-label");
+  }
 }
 
 /**
@@ -1978,7 +1984,7 @@ async function loadMyContributions() {
           name:
             "getMyContributions",
 
-          data: { includeReceivedCounts, includeSentCount: includeReceivedCounts },
+          data: { includeReceivedCounts, includeSentCount: includeReceivedCounts, includeReplies: true },
 
           parse: true
         });
@@ -2006,6 +2012,10 @@ async function loadMyContributions() {
       result.receivedCounts = myContributionData.receivedCounts;
     if (!includeReceivedCounts && myContributionData?.sentCount !== undefined)
       result.sentCount = myContributionData.sentCount;
+    if (!includeReceivedCounts && myContributionData?.replyCount !== undefined) {
+      result.replyCount = myContributionData.replyCount;
+      result.unreadReplies = myContributionData.unreadReplies;
+    }
     myContributionData =
       result;
 
@@ -2668,8 +2678,9 @@ function renderMyMemoryPanel() {
   const receivedTotal = received ? Object.values(received).reduce((sum, n) => sum + n, 0) : null;
   const filteredItems = (myMemoryFilter === "liked" ? likedItems : items).filter(item => myMemoryFilter === "all" || myMemoryFilter === "liked" || (myMemoryFilter === "received" ? received?.[item.id] > 0 : myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
   const sent = myMemoryFilter === "sent";
-  const footprintsHtml = sent
-    ? '<div data-sent-comments><div data-personal-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></div>'
+  const replies = myMemoryFilter === "replies";
+  const footprintsHtml = sent || replies
+    ? `<div ${replies ? "data-my-replies" : "data-sent-comments"}><div data-personal-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></div>`
     : filteredItems.length
       ? filteredItems
           .map(
@@ -2803,10 +2814,10 @@ function renderMyMemoryPanel() {
     </section>
 
     <div class="my-memory-stats" role="group" aria-label="筛选我的记忆">
-      ${[["all", "留下记忆", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["sent", "我发出的留言", myContributionData.sentCount ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
+      ${[["all", "留下记忆", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["replies", "回复我的", myContributionData.replyCount ?? "—"], ["sent", "我发出的留言", myContributionData.sentCount ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
     </div>
     <section
-      class="my-memory-section" ${sent || myMemoryFilter === "received" ? "hidden" : ""}
+      class="my-memory-section" ${sent || replies || myMemoryFilter === "received" ? "hidden" : ""}
     >
       <div
         class="my-memory-section__head"
@@ -2852,16 +2863,16 @@ function renderMyMemoryPanel() {
           <p
             class="section-label"
           >
-            ${sent || myMemoryFilter === "received" ? "Comments" : "My Footprints"}
+            ${sent || replies || myMemoryFilter === "received" ? "Comments" : "My Footprints"}
           </p>
 
           <h3>
-            ${sent ? "我发出的留言" : myMemoryFilter === "received" ? "收到留言的投稿" : "我的足迹"}
+            ${replies ? "回复我的" : sent ? "我发出的留言" : myMemoryFilter === "received" ? "收到留言的投稿" : "我的足迹"}
           </h3>
         </div>
 
         <span>
-          ${sent ? "" : `共 ${filteredItems.length} 份`}
+          ${sent || replies ? "" : `共 ${filteredItems.length} 份`}
         </span>
       </div>
 
@@ -2874,9 +2885,15 @@ function renderMyMemoryPanel() {
   `;
   const retry = contentElement.querySelector("[data-retry-my-memory]");
   if (retry) retry.onclick = openMyMemoryPanel;
-  contentElement.querySelectorAll("[data-received-for], [data-sent-comments]").forEach(section => window.tuhuiComments.mountPersonal(section, cloudApp));
-  const sentList = contentElement.querySelector("[data-sent-comments]");
-  if (sentList) sentList.onclick = event => {
+  updateMyMemoryNav();
+  contentElement.querySelectorAll("[data-received-for], [data-sent-comments], [data-my-replies]").forEach(section => {
+    window.tuhuiComments.mountPersonal(section, cloudApp, count => {
+      if (!myContributionData) return;
+      myContributionData.unreadReplies = Math.max(0, (myContributionData.unreadReplies || 0) - count);
+      updateMyMemoryNav();
+    });
+  });
+  contentElement.querySelector(".my-footprints").onclick = event => {
     const button = event.target.closest("[data-sent-post]");
     if (!button) return;
     closeMyMemoryPanel();
@@ -2988,6 +3005,20 @@ function closeMyMemoryPanel() {
 }
 
 function bindMyMemoryButtons() {
+  // On returning to the tab check for replies without reloading photos or posts.
+  document.addEventListener("visibilitychange", async () => {
+    const data = myContributionData;
+    if (document.hidden || !data || !cloudReady || document.querySelector("#myMemoryPanel")?.hidden === false) return;
+    try {
+      const result = normalizeFunctionResult(await cloudApp.callFunction({
+        name: "getMyContributions", data: {view: "unreadReplies"}, parse: true
+      }));
+      if (result?.ok && data === myContributionData && Number.isInteger(result.unreadReplies)) {
+        data.unreadReplies = result.unreadReplies;
+        updateMyMemoryNav();
+      }
+    } catch { /* Opening My Memories also refreshes the inbox. */ }
+  });
   [
     "#myMemoryButton",
     "#myMemoryHeroButton"
@@ -3529,7 +3560,7 @@ function renderPublicFeed(key = "", restorePosition = false) {
 let publicArchiveSelectedPost = "";
 function renderPublicMemoryPlaces(restorePosition = false) { renderPublicFeed("", restorePosition); }
 function showPublicMemoryPlace(key) { renderPublicFeed(key); }
-function showPublicMemoryPost(id) {
+function showPublicMemoryPost(id, focusComment = "") {
   const memory = findPublicMemory(id); if (!memory) return;
   const panel = document.querySelector("#publicMemoryPanel"), content = panel.querySelector("#publicMemoryPanelContent");
   publicArchivePlaceScroll = content.scrollTop; publicArchiveSelectedPost = id;
@@ -3539,7 +3570,8 @@ function showPublicMemoryPost(id) {
   panel.querySelector("#publicMemoryPanelSummary").textContent = "一段真实经历，一份成都记忆";
   content.innerHTML = renderPublicArchiveCards(allPoints.find(p=>p.id===memory.pointId) || {nameModern:memory.pointName}, [memory]);
   content.scrollTop = 0; back.focus();
-  window.tuhuiComments?.mount(content.querySelector(".memory-comments"),cloudApp);
+  window.tuhuiComments?.mount(content.querySelector(".memory-comments"),cloudApp,focusComment,
+    publicArchiveReturnFocus?.hasAttribute("data-compose-reply"));
 }
 
 
@@ -3600,7 +3632,7 @@ async function openPublicMemoryPanel(point, trigger, postId = "") {
   const back = panel.querySelector("[data-public-back]");
   back.textContent = postId ? "← 返回我的留言" : "← 返回帖子";
   if (postId) {
-    if (loaded && findPublicMemory(postId)) showPublicMemoryPost(postId);
+    if (loaded && findPublicMemory(postId)) showPublicMemoryPost(postId, trigger?.dataset.focusComment);
     else {
       panel.querySelector(".public-feed-controls").hidden = true;
       back.hidden = false;
