@@ -7813,7 +7813,7 @@ body.scene-overlay-open {
 :where(#desk,#join) button{border:0;border-radius:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;min-height:44px;padding:0;touch-action:manipulation}
 :where(#desk,#join) button:disabled{opacity:.55;cursor:default}
 :where(#desk,#join) button svg{display:block;width:20px;height:20px;flex:none}
-#desk .wordmark{display:flex;align-items:center;font-family:var(--song);font-weight:800}
+#desk .wordmark{display:flex;width:auto;align-items:center;font-family:var(--song);font-weight:800}
 #desk .file-head{display:flex;align-items:center;justify-content:space-between}
 .file-head{font-size:17px;font-weight:650}
 .file-head span,.local-note{font-size:15px;color:var(--soft);font-weight:400}
@@ -8268,3 +8268,11 @@ body.scene-overlay-open {
 #desk .desk-tabs .has-unread-replies::after{content:none}
 #desk .write-here,#desk .place-intro{padding:0;margin:0;min-height:0}
 #desk .place-intro:not([hidden]){padding:14px 0}
+
+.rail-layout .memory-account-dialog,.rail-layout .memory-account-dialog button{font-family:var(--sans)}
+.rail-layout .memory-account-dialog input{font:400 16px/1.5 var(--sans);letter-spacing:normal;font-variant-numeric:normal}
+.rail-layout .memory-account-dialog input::placeholder{font:inherit;letter-spacing:inherit}
+#myMemoryPanel .approval-notice{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:12px 0 0;padding:12px;border-radius:10px;background:var(--qing-deep);border:0;color:#fffaf1;text-align:left;font:600 16px/1.5 var(--sans);cursor:pointer}
+#myMemoryPanel .approval-notice[hidden]{display:none}
+.approval-notice span:last-child{flex:none;font-size:14px}
+#myMemoryPanel [data-approval-error]:not(:empty){padding:8px 0;color:var(--cinnabar-dark)}

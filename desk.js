@@ -38,7 +38,7 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
  const desk=document.createElement('div');
  desk.id='desk';
    const art=key=>`<svg aria-hidden="true" viewBox="0 0 72 68"><use href="#object-${key}"/></svg>`;
-   const focusTop=`<div class="desk-line"><div class="wordmark"><img src="seal.svg" alt="">舆上·成都</div>
+   const focusTop=`<div class="desk-line"><button type="button" class="wordmark" data-open-project aria-label="舆上·成都，打开项目档案" aria-haspopup="dialog" aria-controls="projectDrawer"><img src="seal.svg" alt="">舆上·成都</button>
      <button data-lookup aria-label="搜索点位" title="搜索古今地名">${svg('search')}</button>
      <div class="access-modes" role="group" aria-label="使用模式">
       <button data-guest aria-pressed="true" title="当前为游客模式">游客</button>

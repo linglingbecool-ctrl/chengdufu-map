@@ -24,7 +24,8 @@ async function check(b,width,height){
    uploadFile:async({cloudPath})=>({fileID:'cloud://fixture/'+cloudPath}),
    getTempFileURL:async({fileList})=>({fileList:fileList.map(f=>({fileID:typeof f==='string'?f:f.fileID,tempFileURL:'https://preview.test/jiuyanqiao-current.jpg',code:'SUCCESS'}))}),
    callFunction:async({name,data})=>({result:name==='getPublicMemories'?{ok:true,memories:[{...post,likedByMe:liked,likeCount:12+Number(liked)},{...post,id:'post2',pointId:'huaxiba',imageFileIds:[],imageCount:0}]}:
-     name==='getMyContributions'?{ok:true,items:[post],summary:{approved:1,total:1,litPoints:1},receivedCounts:{post1:1},unreadReceived:{post1:1},sentCount:0,unreadReplies:0,badges:{imageRecorder:true}}:
+     name==='getMyContributions'&&data.view==='readApprovals'?{ok:!window.failRead&&data.ids.length===1&&data.ids[0]==='post1'&&(localStorage.setItem('read','yes'),true)}:
+     name==='getMyContributions'?{ok:true,unreadApprovals:localStorage.getItem('published')&&!localStorage.getItem('read')?['post1']:[],items:[post],summary:{approved:1,total:1,litPoints:1},receivedCounts:{post1:1},unreadReceived:localStorage.getItem("noComments")?{}:{post1:1},sentCount:0,unreadReplies:0,badges:{imageRecorder:true}}:
      name==='setMemoryLike'?{ok:true,likedByMe:(window.liked=data.liked),likeCount:12+Number(data.liked)}:{ok:true,comments:[],items:[]}})
   })};
  });
@@ -36,6 +37,14 @@ async function check(b,width,height){
   await p.waitForFunction(()=>!!window.tuhuiDesk&&window.tuhuiCloudApp&&document.querySelector('#memoryText'));
   await at('[data-desk="mine"][data-unread]').waitFor();
   await shot('write');await fit();
+  await hit('.desk-line .wordmark img');
+  await at('#projectDrawer.is-open #projectDrawerTitle').waitFor();
+  await hit('#projectDrawer .project-drawer__head [data-close-project]');
+  await at('#projectDrawer').waitFor({state:'hidden'});
+  assert(await at('.wordmark').evaluate(e=>document.activeElement===e));
+  await at('.wordmark').press('Enter');
+  await at('#projectDrawer.is-open #projectDrawerTitle').waitFor();
+  await p.keyboard.press('Escape');await at('#projectDrawer').waitFor({state:'hidden'});
   assert.equal(await p.locator('[data-point-key]').count(),29);
   assert.equal(await p.locator('.desk-tabs button').count(),4);
   await hit('[data-point-key="sichuandaxue"]');await hit('[data-expand-guide]');
@@ -65,14 +74,37 @@ async function check(b,width,height){
   await hit('[data-post="post1"]');await at('#publicMemoryPanel .memory-comments').waitFor();
   await hit('#publicMemoryPanel .public-memory-panel__close');
   await hit('[data-desk="ask"]');await at('#aiQuestionInput').waitFor();await fit();await shot('ask');
+  const badge=n=>at('[data-desk="mine"][data-unread="'+n+'"]').waitFor();
+  await badge(1);
+  await p.evaluate(()=>{localStorage.setItem('published','1');window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))});
+  await badge(2);
+  await p.reload();await badge(2);
   await hit('[data-desk="mine"]');await at('[data-my-filter="received"]').waitFor();await fit();await p.keyboard.press('Escape');
   await at('#myMemoryPanel [data-my-filter="received"]').waitFor();await shot('mine');
-  await hit('[data-my-filter="approved"]');await at('.my-badge.is-unlocked').waitFor();
-  await hit('[data-desk="write"]');await at('#memoryText').fill('保留未投稿的草稿');await hit('[data-account]');await at('input[name=email]').fill('fixture@example.com');
+  await badge(2);assert.match(await at('[data-view-approvals]').innerText(),/九眼桥.*通过审核/);
+  await p.evaluate(()=>window.failRead=true);
+  await hit('[data-view-approvals]');await at('[data-approval-error]:not(:empty)').waitFor();await badge(2);
+  await p.evaluate(()=>window.failRead=false);
+  await hit('[data-my-filter="approved"]');await at('.my-badge.is-unlocked').waitFor();await badge(1);
+  assert(await at('[data-view-approvals]').isHidden());
+  await p.reload();await badge(1);
+  // No comment or reply at all: returning after approval is sufficient.
+  await p.evaluate(()=>{localStorage.setItem('noComments','1');localStorage.removeItem('read')});
+  await p.reload();await badge(1);
+  await hit('[data-desk="mine"]');await at('[data-view-approvals]').waitFor();
+  assert(!await at('[data-my-filter="received"]').getAttribute('data-unread'));
+  await shot('approval');
+  await hit('[data-view-approvals]');await at('[data-desk="mine"]:not([data-unread])').waitFor();
+  await p.reload();await p.waitForFunction(()=>window.tuhuiDesk && Array.isArray(myContributionData?.unreadApprovals));
+  assert.equal(await at('[data-desk="mine"]').getAttribute('data-unread'),null);
+  await hit('[data-desk="write"]');await at('#memoryText').fill('保留未投稿的草稿');await hit('[data-account]');await at('input[name=email]').fill('reader2026@example.com');
+  await at('input[name=code]').fill('123456');await shot('mail');
+  assert(await p.evaluate(()=>Array.from(document.querySelectorAll('.memory-account-dialog input')).every(e=>
+    getComputedStyle(e).fontFamily===getComputedStyle(document.querySelector('#memoryText')).fontFamily && getComputedStyle(e).letterSpacing==='normal')));
   await hit('[data-account-send]');await at('input[name=code]').fill('000000');await hit('[data-account-submit]');
   await at('[data-account-manage]').waitFor();
   assert.equal(await at('#memoryText').inputValue(),'保留未投稿的草稿');
-  assert.deepEqual(errors,[]);console.log('PASS',width,'navigation, map, editor, five-photo submission, likes, comments, ask, badges, mail');
+  assert.deepEqual(errors,[]);console.log('PASS',width,'navigation, map, editor, five-photo submission, likes, comments, ask, badges, mail typography, project, approval on resume and reload, failed read retry');
  }catch(e){await shot('fail');throw e}finally{await p.close()}
 }
 (async()=>{const b=await chromium.launch({channel:'chrome'});try{

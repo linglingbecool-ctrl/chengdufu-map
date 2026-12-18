@@ -83,6 +83,27 @@ vm.runInNewContext(fs.readFileSync('cloud-functions/getMyContributions/index.js'
   assert((await mark('b',[linked._id])).ok);
   assert.deepEqual({...((await notifications()).unreadReceived)},{});
   assert.equal((await notifications()).unreadReplies,51);
+  // Returning to the site after approval must work even when no one has commented.
+  assert.deepEqual(Array.from((await notifications()).unreadApprovals),[]);
+  posts[0].humanReviewedAt=new Date('2026-12-18T11:55:00Z');
+  const recent=new Date('2026-12-18T12:30:00Z');
+  for(const p of posts.slice(1))p.humanReviewedAt=recent;
+  const approvals=async()=>Array.from((await notifications()).unreadApprovals);
+  assert.deepEqual(await approvals(),['b']);
+  assert.deepEqual(Array.from((await call({includeReplies:true})).unreadApprovals),['b']);
+  assert.deepEqual(await approvals(),['b']);
+  const read=ids=>call({view:'readApprovals',ids,userId:'other'});
+  for(const invalid of [[],[{}],['a'],['other'],['hidden'],['pending'],['b','other'],['b','b'],['missing']])
+    assert.equal((await read(invalid)).ok,false);
+  assert(!posts.some(p=>p.approvalRead));
+  posts[0].humanReviewedAt=recent;
+  assert((await read(['b'])).ok);
+  assert((await read(['b'])).ok);
+  assert.deepEqual(await approvals(),['a']);
+  assert.equal((await notifications()).unreadReplies,51);
+  assert((await read(['a'])).ok);
+  assert.deepEqual(await approvals(),[]);
+  console.log('PASS: first approval, linked browser, read isolation, later approvals, retries, old/hidden/foreign posts.');
   console.log('PASS: only new direct comments alert the owner. Page reads are isolated by post and account.');
   console.log('PASS: linked reply inbox, hidden posts, self-replies, cross-user read isolation, pagination and unread counts.');
   broken=true;const partial=await call({includeReceivedCounts:true});assert(partial.ok&&partial.items.length===4&&partial.receivedCounts===null);

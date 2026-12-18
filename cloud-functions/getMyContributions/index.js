@@ -9,6 +9,33 @@ const db = app.database();
 const auth = app.auth();
 
 const isPublished = post => post?.status === "approved" && post.consentToPublish === true && post.rightsConfirmed === true;
+// Include approvals since the 1218 release without notifying everyone about historical posts.
+const approvalStart = Date.parse("2026-12-18T20:06:09+08:00");
+function recentApproval(post) {
+  const value = post.humanReviewedAt?.$date ?? post.humanReviewedAt;
+  const time = value?.$numberLong ? Number(value.$numberLong) : new Date(value).getTime();
+  return isPublished(post) && time >= approvalStart;
+}
+
+async function readApprovals(ids, ownerIds) {
+  const invalid = { ok: false, message: "无法确认这批投稿的已读状态。" };
+  if (!Array.isArray(ids) || !ids.length || ids.length > 20 || new Set(ids).size !== ids.length ||
+      !ids.every(id => typeof id === "string" && /^[\w-]{1,128}$/.test(id))) return invalid;
+  const filter = {
+    _id: db.command.in(ids), userId: db.command.in(ownerIds),
+    status: "approved", consentToPublish: true, rightsConfirmed: true
+  };
+  const posts = db.collection("contributions");
+  const found = await posts.where(filter).field(approvalFields).limit(ids.length).get();
+  if (found?.data?.length !== ids.length || !found.data.every(recentApproval)) return invalid;
+  if (found.data.some(post => post.approvalRead !== true)) {
+    const result = await posts.where(filter).update({ approvalRead: true });
+    if (!result || result.code) throw new Error("已读状态暂未保存");
+  }
+  return { ok: true };
+}
+
+const approvalFields = { _id: true, status: true, consentToPublish: true, rightsConfirmed: true, humanReviewedAt: true, approvalRead: true };
 const receivedFilter = (memoryId, ownerIds) => ({ memoryId, status: "approved", userId: db.command.nin(ownerIds) });
 
 async function receivedCounts(posts, ownerIds, unreadOnly = false) {
@@ -162,6 +189,7 @@ exports.main = async (event = {}) => {
     if (links.data.length > 50) throw new Error("关联浏览器较多，请联系馆员协助读取全部记录。");
     const ownerIds = [...new Set([callerId, ...(links.data || []).map(link => link.sourceUid).filter(Boolean)])];
     const unreadOnly = event.view === "unreadReplies";
+    if (event.view === "readApprovals") return await readApprovals(event.ids, ownerIds);
     if (event.view === "readReplies") return await readReplies(event.ids, ownerIds);
     if (["receivedComments", "readReceived", "sentComments", "replies"].includes(event.view)) return await personalCommentPage(event, ownerIds);
     const data = [];
@@ -171,7 +199,7 @@ exports.main = async (event = {}) => {
         const filter = { userId };
         if (cursor) filter._id = db.command.gt(cursor);
         let query = db.collection("contributions").where(filter).orderBy("_id", "asc");
-        if (unreadOnly) query = query.field({ _id: true, status: true, consentToPublish: true, rightsConfirmed: true });
+        if (unreadOnly) query = query.field(approvalFields);
         const page = await query.limit(100).get();
         if (!Array.isArray(page?.data)) throw new Error("投稿读取失败，请重试。");
         const rows = page.data;
@@ -182,6 +210,7 @@ exports.main = async (event = {}) => {
     }
     const notifications = {};
     if (unreadOnly || event.includeReplies === true) {
+      notifications.unreadApprovals = data.filter(post => post.approvalRead !== true && recentApproval(post)).map(post => post._id);
       try { Object.assign(notifications, await replySummary(ownerIds, !unreadOnly && event.includeReceivedCounts === true)); }
       catch (error) { console.warn("Reply counts unavailable", error); }
       try { notifications.unreadReceived = await receivedCounts(data, ownerIds, true); }

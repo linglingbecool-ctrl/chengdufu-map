@@ -1452,7 +1452,7 @@ window.TUHUI_CONFIG = Object.freeze({
 // 版本：2026-08-12-V3-零模型智能整理接入
 // ===============================================
 
-const APP_VERSION = "20261218-desk01";
+const APP_VERSION = "20261218-desk02";
 // Resolve display assets beside the loaded script, including the static mirror.
 const STATIC_ASSET_BASE = new URL("./", document.currentScript?.src || location.href).href;
 
@@ -3384,22 +3384,11 @@ function updateMyMemoryNav() {
       "#myMemoryCount"
     );
 
-  if (!countElement) {
-    return;
+  if (countElement) {
+    const total = Number(myContributionData?.summary?.total) || 0;
+    countElement.textContent = String(total);
+    countElement.hidden = total <= 0;
   }
-
-  const total =
-    Number(
-      myContributionData
-        ?.summary
-        ?.total
-    ) || 0;
-
-  countElement.textContent =
-    String(total);
-
-  countElement.hidden =
-    total <= 0;
   const byPost = myContributionData?.unreadReceived || {};
   const received = Object.values(byPost).reduce((sum, n) => sum + n, 0);
   const replies = myContributionData?.unreadReplies || 0;
@@ -3415,8 +3404,17 @@ function updateMyMemoryNav() {
       button.removeAttribute("aria-label");
     }
   }
-  badge(document.querySelector("#myMemoryButton"), received + replies);
-  badge(document.querySelector('[data-desk="mine"]'), received + replies);
+  const approvals = myContributionData?.unreadApprovals || [];
+  const unread = received + replies + approvals.length;
+  badge(document.querySelector("#myMemoryButton"), unread);
+  badge(document.querySelector('[data-desk="mine"]'), unread);
+  badge(document.querySelector('[data-my-filter="approved"]'), approvals.length);
+  const notice = document.querySelector("[data-view-approvals]");
+  if (notice) {
+    notice.hidden = !approvals.length;
+    const name = approvals.length === 1 && myContributionData.items?.find(item => item.id === approvals[0])?.pointName;
+    notice.firstElementChild.textContent = name ? `「${name}」投稿已通过审核` : `${approvals.length} 篇投稿已通过审核`;
+  }
   badge(document.querySelector('[data-my-filter="received"]'), received);
   badge(document.querySelector('[data-my-filter="replies"]'), replies);
   for (const section of document.querySelectorAll("[data-received-for]"))
@@ -3479,7 +3477,7 @@ async function loadMyContributions() {
       result.sentCount = myContributionData.sentCount;
     if (!includeReceivedCounts && myContributionData?.replyCount !== undefined)
       result.replyCount = myContributionData.replyCount;
-    for (const key of ["unreadReplies", "unreadReceived"])
+    for (const key of ["unreadReplies", "unreadReceived", "unreadApprovals"])
       if ((result[key] === undefined || version !== notificationVersion) && myContributionData)
         result[key] = myContributionData[key];
     myContributionData =
@@ -4143,6 +4141,9 @@ function renderMyMemoryPanel() {
   const received = myContributionData.receivedCounts;
   const receivedTotal = received ? Object.values(received).reduce((sum, n) => sum + n, 0) : null;
   const filteredItems = (myMemoryFilter === "liked" ? likedItems : items).filter(item => myMemoryFilter === "all" || myMemoryFilter === "liked" || (myMemoryFilter === "received" ? received?.[item.id] > 0 : myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
+  const approvals = new Set(myContributionData.unreadApprovals || []);
+  if (myMemoryFilter === "approved" && approvals.size)
+    filteredItems.sort((a,b) => Number(approvals.has(b.id)) - Number(approvals.has(a.id)));
   const sent = myMemoryFilter === "sent";
   if (myMemoryFilter === "received") {
     const unread = myContributionData.unreadReceived || {};
@@ -4238,6 +4239,8 @@ function renderMyMemoryPanel() {
       我的城市记忆
     </h2>
 
+    <button type="button" class="approval-notice" data-view-approvals hidden><span></span><span>查看 ›</span></button>
+    <div role="status" data-approval-error></div>
     ${window.tuhuiAccount?.markup() || ""}
 
     <section
@@ -4379,12 +4382,17 @@ function renderMyMemoryPanel() {
     const item = filteredItems[Number(button.dataset.myPostcard)];
     if (item) openMemoryPostcard(item);
   });
-  contentElement.querySelectorAll("[data-my-filter]").forEach(button => button.onclick = () => {
-    myMemoryFilter = button.dataset.myFilter;
+  contentElement.querySelectorAll("[data-my-filter],[data-view-approvals]").forEach(button => button.onclick = () => {
+    myMemoryFilter = button.dataset.myFilter || "approved";
     renderMyMemoryPanel();
     const target = contentElement.querySelector(`[data-my-filter="${myMemoryFilter}"]`);
     target.focus({preventScroll:true});
-    contentElement.querySelector(".my-footprints").scrollIntoView({block:"nearest"});
+    const list = contentElement.querySelector(".my-footprints");
+    list.scrollIntoView({block:"start"});
+    if (myMemoryFilter === "approved" && approvals.size) {
+      const shown = items.filter(item => item.status === "approved" && approvals.has(item.id));
+      if (shown.length) void markApprovalsRead(shown.map(item => item.id));
+    }
   });
   contentElement.querySelectorAll("[data-my-image]").forEach(button => button.onclick = () => {
     let viewer = document.querySelector("#myPhotoDialog");
@@ -4397,6 +4405,28 @@ function renderMyMemoryPanel() {
     viewer.querySelector("img").src = button.dataset.myImage; viewer.showModal();
   });
 
+}
+
+// Only the explicit "查看" / "已公开" action acknowledges the approvals visible in that list.
+async function markApprovalsRead(ids) {
+  const epoch = personalReadEpoch;
+  for (let i=0; i<ids.length && epoch === personalReadEpoch; i+=20) {
+    const batch = ids.slice(i,i+20);
+    try {
+      const result = normalizeFunctionResult(await cloudApp.callFunction({
+        name: "getMyContributions", data: {view:"readApprovals", ids:batch}, parse:true
+      }));
+      if (epoch !== personalReadEpoch || !myContributionData) return;
+      if (!result?.ok) throw new Error();
+      notificationVersion++;
+      myContributionData.unreadApprovals = (myContributionData.unreadApprovals || []).filter(id => !batch.includes(id));
+      updateMyMemoryNav();
+    } catch {
+      const error = document.querySelector("[data-approval-error]");
+      if (epoch === personalReadEpoch && error) error.textContent = "已读状态暂未保存，请再点一次「已公开」。";
+      return;
+    }
+  }
 }
 
 async function openMyMemoryPanel() {
@@ -4482,10 +4512,11 @@ function closeMyMemoryPanel() {
 }
 
 function bindMyMemoryButtons() {
-  // Refresh direct comments and replies on return, without downloading photos or comment bodies.
-  document.addEventListener("visibilitychange", async () => {
+  // Also refresh when the browser restores a cached page instead of loading it again.
+  async function refreshNotifications() {
     const data = myContributionData;
-    if (document.hidden || !data || !cloudReady || document.querySelector("#myMemoryPanel")?.hidden === false) return;
+    if (document.hidden || !cloudReady) return;
+    if (!data) { await loadMyContributions(); return; }
     const version = ++notificationVersion;
     try {
       const result = normalizeFunctionResult(await cloudApp.callFunction({
@@ -4494,10 +4525,19 @@ function bindMyMemoryButtons() {
       if (result?.ok && version === notificationVersion && data === myContributionData) {
         if (Number.isInteger(result.unreadReplies)) data.unreadReplies = result.unreadReplies;
         if (result.unreadReceived) data.unreadReceived = result.unreadReceived;
+        if (Array.isArray(result.unreadApprovals)) data.unreadApprovals = result.unreadApprovals;
         updateMyMemoryNav();
+        const panel = document.getElementById("myMemoryPanel");
+        if (panel && !panel.hidden && data.unreadApprovals?.some(id =>
+            !data.items?.some(item => item.id === id && item.status === "approved"))) {
+          const current = await loadMyContributions();
+          if (current && !panel.hidden && current === myContributionData) renderMyMemoryPanel();
+        }
       }
     } catch { /* Opening My Memories also refreshes the inbox. */ }
-  });
+  }
+  document.addEventListener("visibilitychange", refreshNotifications);
+  window.addEventListener("pageshow", event => { if (event.persisted) void refreshNotifications(); });
   [
     "#myMemoryButton",
     "#myMemoryHeroButton"
@@ -6259,19 +6299,13 @@ function bindSceneExperience() {
       );
     });
 
-  document
-    .querySelectorAll(
-      "[data-open-project]"
-    )
-    .forEach((button) => {
-      button.addEventListener(
-        "click",
-        () => {
-          lastSceneTrigger = button;
-          setProjectDrawer(true);
-        }
-      );
-    });
+  // The desk wordmark is mounted after the point data has loaded.
+  document.addEventListener("click", event => {
+    const trigger = event.target.closest("[data-open-project]");
+    if (!trigger) return;
+    lastSceneTrigger = trigger;
+    setProjectDrawer(true);
+  });
 
   document
     .querySelectorAll(
@@ -9178,14 +9212,8 @@ async function init() {
      * 尝试读取审核通过的城市记忆。
      */
     if (cloudReady) {
-      await loadApprovedMemories();
-
-      /*
-       * 同时读取当前用户自己的投稿。
-       * pending / processing / approved 都进入“我的点亮”；
-       * 公共展示仍然只读取 approved 内容。
-       */
-      await loadMyContributions();
+      // Personal notifications should not wait for all pages of the public feed.
+      await Promise.all([loadApprovedMemories(), loadMyContributions()]);
 
       /*
        * 再渲染一次：
@@ -10620,7 +10648,7 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
  const desk=document.createElement('div');
  desk.id='desk';
    const art=key=>`<svg aria-hidden="true" viewBox="0 0 72 68"><use href="#object-${key}"/></svg>`;
-   const focusTop=`<div class="desk-line"><div class="wordmark"><img src="seal.svg" alt="">舆上·成都</div>
+   const focusTop=`<div class="desk-line"><button type="button" class="wordmark" data-open-project aria-label="舆上·成都，打开项目档案" aria-haspopup="dialog" aria-controls="projectDrawer"><img src="seal.svg" alt="">舆上·成都</button>
      <button data-lookup aria-label="搜索点位" title="搜索古今地名">${svg('search')}</button>
      <div class="access-modes" role="group" aria-label="使用模式">
       <button data-guest aria-pressed="true" title="当前为游客模式">游客</button>
