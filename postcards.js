@@ -3,6 +3,8 @@
   "use strict";
   const W = 1536, H = 1024, SCALE = 3600 / W;
   const SERIF = '"Songti SC", "STSong", "SimSun", serif';
+  // Measure and draw variable text with the same font as the website, including dates and numbers.
+  const BODY_FONT = (typeof getComputedStyle === "function" && getComputedStyle(document.documentElement).getPropertyValue("--sans").trim()) || 'sans-serif';
   const INK = "#4b2913", RED = "#792d20", RULE = "#bd9471";
   // The map occupies 1725 px of the 3600 px export; 1800 px covers that slot.
   // Resolve beside the loaded bundle so exports use the same mirror as the map.
@@ -30,7 +32,7 @@
 
   function fitText(ctx, text, width, height, maxSize, minSize, lineFactor = 1.45, weight = "") {
     for (let size = maxSize; size >= minSize; size--) {
-      ctx.font = `${weight ? weight + " " : ""}${size}px ${SERIF}`;
+      ctx.font = `${weight ? weight + " " : ""}${size}px ${BODY_FONT}`;
       const lines = wrapText(ctx, text, width), lineHeight = size * lineFactor;
       const usedHeight = lines.reduce((sum, line) => sum + lineHeight * (line === "" ? .45 : 1), 0);
       if (usedHeight <= height) return {lines, size, lineHeight, weight};
@@ -87,7 +89,7 @@
   }
 
   function drawLines(ctx, layout, x, y, color = INK) {
-    ctx.font = `${layout.weight ? layout.weight + " " : ""}${layout.size}px ${SERIF}`; ctx.fillStyle = color;
+    ctx.font = `${layout.weight ? layout.weight + " " : ""}${layout.size}px ${BODY_FONT}`; ctx.fillStyle = color;
     for (const line of layout.lines) {
       ctx.fillText(line, x, y);
       y += layout.lineHeight * (line === "" ? .45 : 1);
@@ -128,7 +130,7 @@
       const glyph = {chengduLamplighter:"✦", scuMemoryKeeper:"川", familyMemoryKeeper:"童", imageRecorder:"影", placeNameExplorer:"名", oralHistorian:"述", cityWalker:"行"}[badge.key] || "记";
       ctx.textAlign = "center"; ctx.font = `27px ${SERIF}`; ctx.fillText(glyph, cx, cy - 15);
       ctx.font = `600 22px ${SERIF}`; ctx.fillText(badge.title, cx, 115);
-      if (badge.numberLabel) { ctx.font = `600 18px ${SERIF}`; ctx.fillText(badge.numberLabel, cx, 140); }
+      if (badge.numberLabel) { ctx.font = `600 18px ${BODY_FONT}`; ctx.fillText(badge.numberLabel, cx, 140); }
       ctx.textAlign = "left";
     }
     // Keep an even paper mat around the complete map, like the printed reference.
@@ -168,7 +170,7 @@
     }
     ctx.fillStyle = INK; ctx.font = `600 20px ${SERIF}`;
     ctx.fillText("《四川全图》· 成都府图 ｜ 四川大学图书馆", 112, 935);
-    if (numbered) {ctx.font = `600 19px ${SERIF}`; ctx.fillText(`记忆编号 ${displayMemoryNumber(memoryNumber)}`, 958, 935);}
+    if (numbered) {ctx.font = `600 19px ${BODY_FONT}`; ctx.fillText(`记忆编号 ${displayMemoryNumber(memoryNumber)}`, 958, 935);}
     ctx.font = `600 18px ${SERIF}`; ctx.textAlign = "right";
     ctx.fillText("tuhuichengdu.cn", 1424, 962); ctx.textAlign = "left";
     return canvas;

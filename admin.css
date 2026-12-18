@@ -1,5 +1,6 @@
 
 :root {
+  --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   --paper:#f4ead7; --panel:#fffaf1; --ink:#24211c; --ink-soft:#665b49;
   --line:rgba(75,57,34,.18); --cinnabar:#9b3f2d; --cinnabar-dark:#742d22;
   --qing:#6f9b8b; --qing-dark:#315c53; --gold:#c4973d; --danger:#9b342c;
@@ -13,10 +14,11 @@ body{
     linear-gradient(rgba(68,45,26,.03) 1px,transparent 1px),
     var(--paper);
   background-size:28px 28px;
-  font-family:"Songti SC","Noto Serif CJK SC","Source Han Serif SC",Georgia,serif;
+  font-family:var(--sans);
+  font-variant-numeric:lining-nums proportional-nums;
   line-height:1.65;
 }
-button,textarea,select{font:inherit} a{color:inherit;text-decoration:none}
+button,input,textarea,select{font:inherit} a{color:inherit;text-decoration:none}
 .admin-header{
   padding:38px clamp(20px,5vw,72px); border-bottom:1px solid var(--line);
   background:linear-gradient(135deg,rgba(255,250,241,.96),rgba(230,211,175,.82));
@@ -173,11 +175,11 @@ h1{margin:0 0 6px;font-size:clamp(2.6rem,7vw,5.4rem);line-height:.95}
 .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:14px}
 .stat-total{background:var(--ink);color:var(--panel);border-top-color:var(--gold)}
 .stat-total span,.stat-total small{color:#e4d5bc}
-.stat-card strong{display:block;font-variant-numeric:tabular-nums;font-size:clamp(2rem,5vw,3.3rem);overflow-wrap:anywhere}
+.stat-card strong{display:block;font-size:clamp(2rem,5vw,3.3rem);overflow-wrap:anywhere}
 .stat-card small{display:block;margin-top:12px;color:var(--ink-soft);font-size:.77rem;line-height:1.5}
 .stat-total small{color:#e4d5bc}
 .status-breakdown{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 26px;color:var(--ink-soft);font-size:.88rem}
-.status-breakdown b{margin-left:5px;color:var(--ink);font-variant-numeric:tabular-nums}
+.status-breakdown b{margin-left:5px;color:var(--ink)}
 .notification-panel,.new-submissions{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 20px;margin-bottom:24px;border:1px solid var(--line);border-radius:var(--radius);background:rgba(255,250,241,.8)}
 .notification-panel h2{font-size:1.15rem;margin:0 0 4px}
 .notification-panel p{margin:0;color:var(--ink-soft);font-size:.85rem}
@@ -199,7 +201,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible
 .analytics-note,#analyticsStatus{color:var(--ink-soft);font-size:.85rem;line-height:1.7}
 .analytics-days summary{cursor:pointer;color:var(--qing-dark);padding:10px 0;font-weight:600}
 .analytics-table-wrap{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px}
-.analytics-days table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.88rem}
+.analytics-days table{width:100%;border-collapse:collapse;font-size:.88rem}
 .analytics-days th,.analytics-days td{padding:10px 16px;text-align:right;border-bottom:1px solid var(--line)}
 .analytics-days th:first-child,.analytics-days td:first-child{text-align:left}
 .analytics-days thead{position:sticky;top:0;background:var(--panel)}

@@ -4,7 +4,7 @@
 // 版本：2026-08-12-V3-零模型智能整理接入
 // ===============================================
 
-const APP_VERSION = "20261218-desk04";
+const APP_VERSION = "20261218-desk05";
 // Resolve display assets beside the loaded script, including the static mirror.
 const STATIC_ASSET_BASE = new URL("./", document.currentScript?.src || location.href).href;
 
@@ -3570,7 +3570,7 @@ function memoryTextCover(text, place = "成都") {
   const truncated=index<characters.length;
   if(truncated)lines[9]=Array.from(lines[9]).slice(0,-1).join("")+"…";
   const heading=Array.from(place).slice(0,18).join("");
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="800" viewBox="0 0 640 800"><rect width="640" height="800" fill="#f4eddf"/><path d="M54 118H586" stroke="#b9ab90"/><text x="54" y="82" fill="#58705b" font-size="25" font-family="sans-serif">${escapeHtml(heading)}</text><g fill="#302e27" font-size="36" font-family="PingFang SC,Microsoft YaHei,sans-serif">${lines.map((value,i)=>`<text x="54" y="${183+i*51}">${escapeHtml(value)}</text>`).join("")}</g><text x="54" y="756" fill="#87795e" font-size="20" font-family="sans-serif">${truncated ? "点开阅读完整记忆 →" : "舆上·成都 · 城市记忆"}</text></svg>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="800" viewBox="0 0 640 800"><rect width="640" height="800" fill="#f4eddf"/><path d="M54 118H586" stroke="#b9ab90"/><text x="54" y="82" fill="#58705b" font-size="25" font-family="sans-serif">${escapeHtml(heading)}</text><g fill="#302e27" font-size="36" font-family="PingFang SC,Hiragino Sans GB,Microsoft YaHei,sans-serif">${lines.map((value,i)=>`<text x="54" y="${183+i*51}">${escapeHtml(value)}</text>`).join("")}</g><text x="54" y="756" fill="#87795e" font-size="20" font-family="sans-serif">${truncated ? "点开阅读完整记忆 →" : "舆上·成都 · 城市记忆"}</text></svg>`;
   return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg).replace(/%E2%86%92/g, "");
 }
 

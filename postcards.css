@@ -14,7 +14,7 @@
 .postcard-editor fieldset { padding: 10px 12px; border: 1px solid #d4bfa3; display: flex; flex-wrap: wrap; gap: 10px 18px; }
 .postcard-editor fieldset label { display: flex; align-items: center; gap: 6px; font-weight: 400; }
 .postcard-editor legend { padding: 0 5px; font-size: .82rem; }
-.postcard-editor :is(input:not([type=radio]), textarea, select) { width: 100%; min-width: 0; box-sizing: border-box; padding: 10px 12px; background: #fffaf2; border: 1px solid #c9b69e; border-radius: 4px; color: #3d2a1b; font: 16px/1.5 "Songti SC", "STSong", serif; }
+.postcard-editor :is(input:not([type=radio]), textarea, select) { width: 100%; min-width: 0; box-sizing: border-box; padding: 10px 12px; background: #fffaf2; border: 1px solid #c9b69e; border-radius: 4px; color: #3d2a1b; font: 16px/1.5 var(--sans, sans-serif); }
 .postcard-editor textarea { resize: vertical; min-height: 160px; }
 .postcard-editor input[type=radio] { accent-color: #9a3e2d; }
 .postcard-editor small { color: #76624f; font-size: .76rem; font-weight: 400; line-height: 1.7; }

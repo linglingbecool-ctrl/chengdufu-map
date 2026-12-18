@@ -51,7 +51,7 @@
 .comment-review-card.is-reply{margin-left:clamp(10px,3vw,32px);border-left:3px solid #638577}
 .comment-review-card blockquote{margin:8px 0;padding:8px 12px;background:#f5f0e5;white-space:pre-wrap}
 .has-unread-replies{position:relative}
-.has-unread-replies::after{content:attr(data-unread);position:absolute;top:-6px;right:-3px;box-sizing:border-box;min-width:18px;padding:0 4px;border-radius:12px;background:#bc3524;color:white;font:700 12px/18px sans-serif;text-align:center;box-shadow:0 0 0 1.5px #fff7e7;pointer-events:none}
+.has-unread-replies::after{content:attr(data-unread);position:absolute;top:-6px;right:-3px;box-sizing:border-box;min-width:18px;padding:0 4px;border-radius:12px;background:#bc3524;color:white;font:700 12px/18px var(--sans, sans-serif);text-align:center;box-shadow:0 0 0 1.5px #fff7e7;pointer-events:none}
 #myMemoryCount{background:#355f57}
 .my-memory-stats .has-unread-replies::after{top:2px;right:2px}
 .my-received-comments summary.has-unread-replies::after{position:static;display:inline-block;margin-left:8px;vertical-align:middle}

@@ -2,7 +2,7 @@
  body.desk-loading:before{content:"舆上 · 成都";position:fixed;inset:0;z-index:11000;display:grid;place-items:center;background:#f4ead6;color:#355f57;font:bold 26px "Songti SC",serif;animation:desk-fallback 0s 8s forwards}
  @keyframes desk-fallback{to{visibility:hidden}}
 }
-.rail-layout{--song:"Songti SC","Noto Serif CJK SC","Source Han Serif SC",STSong,SimSun,serif;--sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;--soft:#615744;--teal:#355f57;--rule:rgba(75,57,34,.2);overflow:hidden}
+.rail-layout{--song:"Songti SC","Noto Serif CJK SC","Source Han Serif SC",STSong,SimSun,serif;--soft:#615744;--teal:#355f57;--rule:rgba(75,57,34,.2);overflow:hidden}
 .rail-layout>main,.rail-layout>.site-footer{display:none}
 #desk [hidden],#join [hidden]{display:none!important}
 #desk,#join{font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
@@ -104,7 +104,7 @@
 .write-paper:focus-within{border-color:var(--jade);background:var(--sheet)}
 #desk #memoryText{overflow:auto;font-size:16px;margin:0;padding:11px 12px 0;resize:none;border:0;outline:none;line-height:1.55;height:clamp(74px,9.9dvh,156px);background:none;display:block}
 #desk #memoryText::placeholder{color:var(--muted)}
-#desk #counter{display:block;text-align:right;font-size:13px;line-height:1.5;color:var(--muted);padding:2px 12px 7px;font-variant-numeric:tabular-nums}
+#desk #counter{display:block;text-align:right;font-size:13px;line-height:1.5;color:var(--muted);padding:2px 12px 7px}
 #desk .file-head{font-size:16px;margin:13px 0 9px}
 #desk .file-head span{color:var(--muted);font-size:14px}
 #desk #slots{margin-top:0;gap:10px}
@@ -294,10 +294,10 @@
 #desk .album .is-letter{background:var(--sheet)}
 .album .is-letter .album-place{color:var(--deep);margin:10px 6px 0}
 .album .tile-bottom{padding:0;gap:0;display:grid;grid-template-columns:1fr 1fr}
-.album .tile-bottom button{font-size:14px;gap:3px;color:var(--charcoal);padding:0;min-width:0;min-height:43px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.album .tile-bottom button{font-size:14px;gap:3px;color:var(--charcoal);padding:0;min-width:0;min-height:43px;white-space:nowrap}
 .album .tile-bottom svg{width:18px;height:18px;flex:none;stroke-width:2.2;color:var(--jade)}
 .album .tile-bottom [data-like] svg,.focus-layout #join .story-head [data-like] svg{color:var(--seal)}
-.focus-layout #join .story-head button[data-like]{font-size:15px;gap:5px;color:var(--muted);padding:0;min-width:46px;min-height:43px;flex:none;font-variant-numeric:tabular-nums}
+.focus-layout #join .story-head button[data-like]{font-size:15px;gap:5px;color:var(--muted);padding:0;min-width:46px;min-height:43px;flex:none}
 .focus-layout #join .story-head button svg{width:19px;height:19px;flex:none}
 .album .tile-bottom [data-like][aria-pressed=true],.focus-layout #join .story-head [data-like][aria-pressed=true]{color:var(--seal)}
 .album .tile-bottom [data-like][aria-pressed=true] svg,.focus-layout #join .story-head button[aria-pressed=true] svg{fill:var(--seal);stroke:var(--seal)}
