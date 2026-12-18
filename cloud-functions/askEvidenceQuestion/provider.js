@@ -119,16 +119,17 @@ async function requestOnce(messages, modelId, timeoutMs) {
 
 async function callModel(messages) {
   const startedAt = Date.now();
+  // 只给已配置的同平台免费备用模型预留时间，两次调用共用原超时预算。
+  const {apiUrl, modelId, timeoutMs} = PROVIDER_CONFIG;
+  const hasBackup = apiUrl === "https://open.bigmodel.cn/api/paas/v4/chat/completions" &&
+    modelId.toLowerCase() === "glm-4.7-flash" && timeoutMs >= 10000;
   try {
-    return await requestOnce(messages, PROVIDER_CONFIG.modelId, PROVIDER_CONFIG.timeoutMs);
+    return await requestOnce(messages, modelId, hasBackup ? Math.floor(timeoutMs * 0.6) : timeoutMs);
   } catch (error) {
     const remainingMs = PROVIDER_CONFIG.timeoutMs - (Date.now() - startedAt);
-    // 只处理已确认的智谱容量错误1305；不绕过账号额度/权限限制。
-    // 两次请求共享最多18秒预算，备用也是官方免费模型，禁止跨服务商转发密钥。
-    const canFallback = error?.providerCode === "1305" && error?.code === "MODEL_BUSY" &&
-      PROVIDER_CONFIG.apiUrl === "https://open.bigmodel.cn/api/paas/v4/chat/completions" &&
-      PROVIDER_CONFIG.modelId.toLowerCase() === "glm-4.7-flash" && remainingMs >= 3000;
-    if (!canFallback) throw error;
+    const transient = error?.code === "MODEL_TIMEOUT" || error?.code === "MODEL_EMPTY_RESPONSE" ||
+      (error?.providerCode === "1305" && error?.code === "MODEL_BUSY");
+    if (!hasBackup || !transient || remainingMs < 3000) throw error;
     return requestOnce(messages, "glm-4-flash-250414", remainingMs);
   }
 }

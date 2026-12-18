@@ -88,7 +88,7 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
    ${['九眼桥在古图中叫什么？','九眼桥的名字是怎么来的？','红牌楼因何得名？'].map(q=>`<button class="ask-prompt">${q}${svg('arrow')}</button>`).join('')}`;
  };
  startChat();
- $('#aiClearConversation').addEventListener('click',()=>queueMicrotask(startChat));
+ $('#aiClearConversation').addEventListener('click',()=>{if(!chats.querySelector('.ai-thinking'))queueMicrotask(startChat)});
  const drafts=new Map();
  let point=places[0],tab='write',allPublic=true,busy=false,draft,editing=null,albumMode='photos',sequence=0;
  const remember=()=>drafts.set(draft.place.id,draft);

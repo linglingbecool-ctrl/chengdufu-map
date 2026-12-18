@@ -22,7 +22,7 @@ assert.equal((missing.match(/《成都街巷志》/g)||[]).length,1);
 assert.match(ctx.renderAnswer('<img src=x onerror=alert(1)>'),/&lt;img/);
 assert.doesNotMatch(ctx.renderAnswer('<img src=x onerror=alert(1)>'),/<img/);
 const notice=ctx.renderAnswer(oldAnswer,sources,'本次响应较慢，请稍后重试。');
-assert.match(notice,/本次响应较慢/);assert.doesNotMatch(notice.match(/<p[^>]*>.*?<\/p>/)[0],/印经时刷墨/);
+assert.equal(notice,rendered);
 console.log('PASS: single paragraph, concise sources, legacy cache, unknown page honesty, deduplication and escaping');
 
 vm.runInNewContext(fs.readFileSync('evidence-data.js','utf8'),ctx);

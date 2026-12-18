@@ -18,6 +18,7 @@
   const demoQuestions = [
     {
       id: "jiuyanqiao-map",
+      shortQuestion: "九眼桥在古图中叫什么？",
       matchPriority: 20,
       matchAll: [["九眼桥", "九贤桥"]],
       matchAny: ["古图", "图上", "地图", "名称", "称呼", "叫什么", "得名", "由来"],
@@ -26,7 +27,7 @@
       pointId: "jiuyanqiao",
       question: "九眼桥在古图中叫什么？请给出文献依据。",
       answer: `结论
-在馆藏古图中，该桥标注为“九贤桥”，而非“九眼桥”。“九贤桥”与今日“九眼桥”存在值得继续核查的空间对应线索，但现有材料不足以直接证明二者为同一桥梁或连续桥名。
+《成都府图》上写的是“九贤桥”。它的位置与今天的九眼桥相近，但只凭这幅图，还不能断定两者就是同一座桥。
 
 文献依据
 1｜馆藏古图｜古图点位记录
@@ -45,6 +46,18 @@
         "jiuyanqiao_tonglan_p33_01",
         "jiuyanqiao_jiexiang_p126_01"
       ]
+    },
+    {
+      id: "jiuyanqiao-name",
+      pointId: "jiuyanqiao",
+      question: "九眼桥的名字是怎么来的？",
+      answer: `结论
+九眼桥的“九眼”，指的是老石桥的九个桥洞。这座桥初名洪济桥，后来叫锁江桥。《成都通览》把改称“九眼桥”的时间记在清乾隆五十三年（1788年）。
+
+文献依据
+1｜《成都街巷志》｜PDF第126页
+2｜《成都通览》｜PDF第33页`,
+      evidenceIds: ["jiuyanqiao_jiexiang_p126_01", "jiuyanqiao_tonglan_p33_01"]
     },
     {
       id: "jiuyanqiao-compare",
@@ -79,6 +92,7 @@
     },
     {
       id: "hongpailou-boundary",
+      shortQuestion: "红牌楼因何得名？",
       matchPriority: 40,
       matchAll: [["红牌楼"]],
       matchAny: ["名称", "名字", "得名", "由来", "起源", "为什么叫", "茶马", "朝贡", "嘉靖"],
@@ -88,7 +102,7 @@
       pointId: "hongpailou",
       question: "红牌楼的名称起源是什么？现有文献能证实吗？",
       answer: `结论
-根据当前知识库，红牌楼得名原因不能确定。现有材料只能证明20世纪40年代“成都外南红牌楼”地名已经使用，以及“红牌楼北街”被目录归入“以昔建筑命名”；不能据此写出一段完整的牌楼起源史。
+红牌楼这个地名可能与当地旧时的建筑有关。《成都街巷志》把红牌楼北街归在“以昔建筑命名”一类。到20世纪40年代，已有“成都外南红牌楼”的记载。至于牌楼何时建、为何称“红”，这两条材料还不能说明。
 
 文献依据
 1｜《成都街巷志》｜PDF第65页
@@ -228,7 +242,7 @@
     };
   }
 
-  function renderAnswer(text, evidenceSources = [], notice = "") {
+  function renderAnswer(text, evidenceSources = []) {
     const paragraphs = [];
     const references = new Map();
     let section = "结论";
@@ -252,10 +266,7 @@
         if (!references.has(label) || quote) references.set(label, { book, page, quote });
       }
     }
-    let answer = notice || paragraphs.join(" ");
-    if (answer.startsWith("当前仅返回馆藏原文依据")) {
-      answer = "暂时无法生成回答，请稍后重试。";
-    }
+    const answer = paragraphs.join(" ");
     const html = [`<p class="ai-answer-paragraph">${inlineMarkup(escapeHtml(answer))}</p>`];
     for (const [label, {book, page, quote}] of references) {
       const range = page.match(/第(\d+)(?:[—-](\d+))?页/);
@@ -338,8 +349,7 @@
     article,
     text,
     status = "刚刚",
-    evidenceSources = [],
-    notice = ""
+    evidenceSources = []
   ) {
     const body =
       article.querySelector(
@@ -355,7 +365,7 @@
 
     if (text) {
       body.innerHTML =
-        renderAnswer(text, evidenceSources, notice);
+        renderAnswer(text, evidenceSources);
     } else {
       body.innerHTML = `
         <div class="ai-thinking">
@@ -508,30 +518,16 @@
   async function callEvidenceQuestion(
     question, pointId = activePointId
   ) {
-    await window.tuhuiEnsureCloudBase();
-    const app = getCloudApp();
-
-    if (
-      !app ||
-      typeof app.callFunction !==
-        "function"
-    ) {
-      throw Object.assign(
-        new Error("CloudBase 云函数调用模块不可用"),
-        { code: "CLOUDBASE_UNAVAILABLE" }
-      );
-    }
-
-    const request = app.callFunction({
+    // SDK 加载也计入等待上限，网络中断时仍可用本页资料作答。
+    const request = window.tuhuiEnsureCloudBase().then(() => getCloudApp().callFunction({
       name: "askEvidenceQuestion",
       data: {
         question,
-        // 全库查询不带入指定地点；后端仍可从问题识别具体地名。
         pointId: pointId === "all" ? "" : pointId,
         requestId: createId("evidence")
       },
       parse: true
-    });
+    }));
 
     let timeoutId;
     const clientTimeout = new Promise(
@@ -673,7 +669,8 @@
       );
 
     return demoQuestions.find((item) =>
-      normalizeDemoQuestionText(item.question) === normalized
+      normalizeDemoQuestionText(item.question) === normalized ||
+      (item.shortQuestion && normalizeDemoQuestionText(item.shortQuestion) === normalized)
     ) || null;
   }
 
@@ -776,36 +773,45 @@
   }
 
   function localEvidenceFallback(question, pointId) {
-    // 本地只有六点位的少量核验记录；这里只提供查阅材料，不推断问题答案。
-    const explicitPoint = Object.keys(pointQuestions).find((id) =>
-      question.includes(pointQuestions[id].name.replace(/（.*$/, ""))
-    );
-    const hasHistoryIntent = /古图|历史|文献|建于|修建|何时|哪年|始建|建成|多大|多长|在哪|哪里|是谁|简介|介绍|来历|年代|沿革|由来|记载|证据|拆除|重建|改名/.test(question);
-    const selected = explicitPoint || (hasHistoryIntent ? pointId : "");
-    const records = window.TUHUI_EVIDENCE?.byPoint?.[selected] || [];
-    const intro = "在线服务暂时未能完成这次问答，请点击下方重试。";
-    if (!records.length) return intro + "这不代表问题没有答案，也不代表馆藏没有相关记载。";
-    const tokens = question.match(/[\u3400-\u9fff]{2,}/g)?.flatMap((part) =>
-      Array.from({length: part.length - 1}, (_, i) => part.slice(i, i + 2))
-    ) || [];
-    const ranked = records.map((record) => ({record, score: tokens.filter((token) =>
-      `${record.excerpt} ${record.proves}`.includes(token)).length
-    })).sort((a, b) => b.score - a.score).slice(0, 3);
-    return `结论\n${intro}下面列出${pointQuestions[selected].name}的参考资料，尚未判定能否回答本次问题。\n\n文献依据\n` +
-      ranked.map(({record}, index) => `${index + 1}｜${record.title}｜${record.pageLabel}`).join("\n");
-  }
-
-  function addRetryButton(article, question, pointId) {
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "ai-retry-button";
-    retry.textContent = "重试这一问";
-    retry.addEventListener("click", () => {
-      const draft = elements.input.value;
-      sendQuestion(question, pointId);
-      elements.input.value = draft;
-    });
-    article.querySelector(".ai-message-body")?.prepend(retry);
+    // 只在本页已载入的历史导读和核验卡中选句，不将其他书的记载归给指定书名。
+    const points = typeof allPoints === "undefined" ? [] : allPoints;
+    const named = points.find(p => question.includes(p.nameModern.split("（")[0]) || (p.nameAncient?.length > 1 && question.includes(p.nameAncient)));
+    const explicit = named?.id || Object.keys(pointQuestions).find(id =>
+      id !== "all" && question.includes(pointQuestions[id].name.replace(/（.*$/, "")));
+    const selected = explicit || (/古图|历史|文献|建于|修建|何时|哪年|什么时候|始建|建成|在哪|哪里|是谁|简介|介绍|来历|年代|沿革|由来|记载|得名|名字|拆除|重建|改名/.test(question) ? pointId : "");
+    const point = points.find(p => p.id === selected);
+    const name = (point?.nameModern || pointQuestions[selected]?.name || "").split("（")[0];
+    const title = question.match(/《[^》]+》/)?.[0];
+    const scope = "这里可以查成都旧地名、古图和地方文献。请补充想了解的地点或书名，例如“九眼桥最早叫什么？”";
+    if (!selected || selected === "all" || !name) return scope;
+    if (!title && selected === "hongpailou" && /名|起源|来历|由来|为什么叫/.test(question))
+      return findDemoQuestion("hongpailou-boundary").answer;
+    if (!title && selected === "jiuyanqiao") {
+      if (/古图|图上|九贤桥/.test(question)) return findDemoQuestion("jiuyanqiao-map").answer;
+      if (/名字|得名|为什么叫|名称由来/.test(question)) return findDemoQuestion("jiuyanqiao-name").answer;
+    }
+    const topic = question.replace(name, "").replace(title || "", "")
+      .replace(/请问|介绍一下|介绍|讲讲|这里|这个|一下|历史|记载|什么|怎么/g, " ");
+    const tokens = topic.match(/[\u3400-\u9fff0-9]{2,}/g)?.flatMap(part =>
+      Array.from({length: part.length - 1}, (_, i) => part.slice(i, i + 2))) || [];
+    const when = /何时|哪年|年代|什么时候|多久|时间/.test(question);
+    const score = line => tokens.filter(token => line.includes(token)).length * 2 +
+      (when && /年|世纪/.test(line) ? 1 : 0) + (/在哪|哪里|位置/.test(topic) && /位于|地处|坐落/.test(line) ? 2 : 0);
+    const records = (window.TUHUI_EVIDENCE?.byPoint?.[selected] || [])
+      .filter(r => r.pageLabel.startsWith("PDF") && (!title || title === r.title));
+    const best = records.map(r => ({r, rank:score(r.proves + r.excerpt)})).sort((a,b) => b.rank-a.rank)[0];
+    if (best && best.rank >= 2) {
+      const r = best.r;
+      const fact = r.proves.replace(/^能够(?:证明|支持)/, "").replace(/(?:等记载|的记载|的叙述)。$/, "。")
+        .replace(/^1902年赵藩撰写“攻心联”.*$/, "武侯祠的“攻心联”是赵藩在1902年写的。");
+      return `结论\n${fact}\n\n文献依据\n1｜${r.title}｜${r.pageLabel}`;
+    }
+    if (title) return `目前还不能根据${title}确认${name}的这一细节。可以补充章节或旧地名，进一步查找。`;
+    if (!point?.quick) return scope;
+    const sentences = (point.extended || "").split(/(?<=[。！？])|\n/).map(s=>s.trim()).filter(Boolean);
+    const related = sentences.sort((a,b) => score(b)-score(a))[0];
+    const reply = related && score(related) >= 2 ? related : point.quick;
+    return `据${name}的历史导读，${reply}`;
   }
 
   async function sendQuestion(question, pointId = activePointId) {
@@ -828,7 +834,7 @@
 
     if (matchedDemo) {
       const draft = elements.input.value.trim() === cleanedQuestion ? "" : elements.input.value;
-      await sendDemoQuestion(matchedDemo);
+      await sendDemoQuestion({...matchedDemo, question: cleanedQuestion});
       elements.input.value = draft;
       return;
     }
@@ -838,7 +844,7 @@
     // 实时检索期间仍允许输入下一问；再次提交时进入长度为2的本地队列。
     elements.sendButton.disabled = false;
     elements.input.disabled = false;
-    // 排队问题和重试不能清掉读者正在写的下一问。
+    // 排队问题不能清掉读者正在写的下一问。
     if (elements.input.value.trim() === cleanedQuestion) elements.input.value = "";
 
     setStatus(
@@ -889,15 +895,7 @@
       "查阅中"
     );
 
-    const userMessage = {
-      id: createId("msg"),
-      role: "user",
-      content: cleanedQuestion
-    };
-
-    conversation.push(
-      userMessage
-    );
+    conversation.push({id: createId("msg"), role: "user", content: cleanedQuestion});
 
     try {
       updateAssistantMessage(
@@ -906,104 +904,24 @@
         "证据排序中"
       );
 
-      const result =
-        await callEvidenceQuestion(
-          cleanedQuestion, pointId
-        );
-      const answer =
-        String(result.answer || "").trim();
-
-      if (!answer) {
-        throw Object.assign(
-          new Error("馆藏证据服务未返回答案"),
-          { code: "EMPTY_ANSWER" }
-        );
+      let result;
+      try {
+        result = await callEvidenceQuestion(cleanedQuestion, pointId);
+      } catch (error) {
+        console.info("AI_GUIDE_FALLBACK", error?.code || error?.name);
       }
-
-      conversation.push({
-        id: createId("msg"),
-        role: "assistant",
-        content: answer
-      });
-
-      updateAssistantMessage(
-        assistantArticle,
-        answer,
-        result.route === "verified-cache"
-          ? "馆藏问答"
-          : result.route === "insufficient-evidence"
-            ? "相关证据不足"
-            : result.route === "out-of-scope"
-              ? "证据范围之外"
-              : result.route === "raw-evidence"
-                ? "仅返回馆藏依据"
-                : "实时检索完成",
-        result.evidenceSources || [],
-        result.modelStatus?.message || ""
-      );
-
-      assistantArticle.dataset.answerRoute =
-        result.route || "realtime-model";
-
-      if (result.route === "raw-evidence" && result.retryable !== false) {
-        addRetryButton(assistantArticle, cleanedQuestion, pointId);
-      }
-      setStatus(
-        result.route === "insufficient-evidence"
-          ? "已检索 · 证据不足以定论"
-          : result.route === "out-of-scope"
-            ? "当前知识样本未覆盖"
-            : result.route === "raw-evidence"
-              ? "模型暂不可用 · 已返回馆藏依据"
-              : result.route === "verified-cache"
-                ? "回答完成"
-                : "实时检索生成完成",
-        result.route === "out-of-scope"
-          ? "error"
-          : "ready"
-      );
+      // 旧云函数和旧缓存有时只有运行状态和书目，不能将其当作回答。
+      const text = typeof result?.answer === "string" ? result.answer.trim() : "";
+      const conclusion = text.split(/\n文献依据/)[0].replace(/^结论\s*/, "").trim();
+      const local = !conclusion || result.route === "raw-evidence" ||
+        /未完成文字生成|当前仅返回馆藏|不生成综合结论|暂时无法生成|^检索到相关材料 \d+ 条/.test(conclusion);
+      const answer = local ? localEvidenceFallback(cleanedQuestion, pointId) : text;
+      conversation.push({id: createId("msg"), role: "assistant", content: answer});
+      updateAssistantMessage(assistantArticle, answer, "回答完成",
+        local || result.route === "evidence-summary" || !Array.isArray(result.evidenceSources) ? [] : result.evidenceSources);
+      assistantArticle.dataset.answerRoute = local ? "local-evidence" : result.route || "realtime-model";
+      setStatus("回答完成", "ready");
     }
-
-    catch (error) {
-      // 这些错误均已在界面内转成可重试提示，不作为控制台故障上报。
-      console.info(
-        "AI_GUIDE_FAILED",
-        String(error?.code || error?.name || "UNKNOWN"),
-        String(error?.message || "未知错误")
-      );
-
-      const needsKey =
-        !getPublishableKey();
-
-      const fallback = localEvidenceFallback(cleanedQuestion, pointId);
-      updateAssistantMessage(assistantArticle, fallback, "在线问答暂不可用");
-      assistantArticle.dataset.answerRoute = "local-evidence";
-      addRetryButton(assistantArticle, cleanedQuestion, pointId);
-
-      if (
-        elements.setup &&
-        needsKey
-      ) {
-        elements.setup.open =
-          true;
-      }
-
-      setStatus(
-        ["MODEL_TIMEOUT", "CLIENT_TIMEOUT"].includes(error?.code)
-          ? "实时检索超时 · 可重新提问"
-          : error?.code === "MODEL_BUSY"
-            ? "在线服务繁忙 · 可重试"
-            : "在线连接未完成 · 可重试",
-        "error"
-      );
-
-      conversation =
-        conversation.filter(
-          (message) =>
-            message !== userMessage
-        );
-    }
-
     finally {
       busy = false;
 
@@ -1286,7 +1204,7 @@
       window.tuhuiEnsureCloudBase().then(() => {
         if (!busy) setStatus("馆藏知识库待命", "ready");
       }).catch(() => {
-        if (!busy) setStatus("云服务暂未连接，可提问重试", "working");
+        if (!busy) setStatus("可查阅点位导读", "ready");
       });
     }
   }

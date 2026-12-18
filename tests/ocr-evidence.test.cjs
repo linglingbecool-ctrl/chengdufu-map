@@ -14,6 +14,17 @@ function harness(records, cache = []) {
 }
 (async()=>{
   const records=Array.from({length:1001},(_,i)=>({_id:`other${i}`,fragment_id:`other${i}`,normalized_summary:'不相关材料'}));
+  const bridge = harness([
+    {point_id:'jiuyanqiao',fragment_id:'jiuyanqiao_jiexiang_p126_01',source_title:'《成都街巷志》',pdf_page_start:126,normalized_summary:'书中记1593年开始建桥，九洞，天启年间改名锁江桥。'},
+    {point_id:'jiuyanqiao',fragment_id:'jiuyanqiao_tonglan_p33_01',source_title:'《成都通览》',pdf_page_start:33,normalized_summary:'九洞石拱桥，把乾隆五十三年列为改名时间。'}
+  ]);
+  const names = await bridge.main({question:'九眼桥的名字是怎么来的？'});
+  assert.match(names.answer,/九个桥洞.*1593年.*天启年间改名.*乾隆五十三年/);
+  assert.equal(names.evidenceCount,2);
+  assert.equal(bridge.getPayload(),undefined);
+  for (const question of ['九眼桥的名字和长度是什么？','《成都通览》中九眼桥的名字是怎么来的？','新九眼桥的由来']) {
+    assert.ok(!(await bridge.ctx.retrieveEvidence(question,'')).reviewed);
+  }
   const ocr={_id:'ocr_test',fragment_id:'ocr_test',record_type:'ocr_chunk',source_title:'《成都街巷志》',source_edition:'2010年版',section:'支矶石街',source_sha256:'v1',source_line_start:101,source_line_end:109,excerpt:'支矶石街的名称来自支矶石。',verification_status:'OCR待核，未逐页校勘',evidence_level:'C'};
   records.push(ocr);
   const points=require('../points.json');
@@ -33,7 +44,7 @@ function harness(records, cache = []) {
   const revision=(await h.ctx.loadCorpus()).revision;
   assert.notEqual(revision,(await harness([...records,{...ocr,_id:'new',source_sha256:'v2'}]).ctx.loadCorpus()).revision);
   const stale={_id:h.ctx.cacheId('wuhouci',h.ctx.normalizeQuestion('支矶石街的名称由来'),revision),answer:'旧无证据答案',corpusRevision:'old',questionTokens:h.ctx.buildTokens('支矶石街的名称由来')};
-  assert.equal(await harness(records,[stale]).ctx.findCachedAnswer('wuhouci',h.ctx.normalizeQuestion('支矶石街的名称由来'),stale.questionTokens,revision),null);
+  assert.equal(await harness(records,[stale]).ctx.findCachedAnswer('wuhouci',h.ctx.normalizeQuestion('支矶石街的名称由来'),revision),null);
   assert.equal((await h.main({question:'火星天气预报'})).route,'out-of-scope');
   const newBook = {...ocr,_id:'photo_book',fragment_id:'photo_book',source_title:'《成都百年影像》',source_edition:'扫描本',pdf_page_start:11,pdf_page_end:11,pdf_side:'right',section:'引言',excerpt:'成都百年影像中记载大慈寺的照片。'};
   const fresh = harness([ocr,newBook]);
@@ -48,8 +59,10 @@ function harness(records, cache = []) {
   const allBooks = await fresh.ctx.retrieveEvidence('大慈寺有什么记载？','');
   assert.ok(allBooks.evidence.some(item=>item.fragmentId==='photo_book'));
   const wrongBookCache={answer:'另一本书的回答',corpusRevision:result.revision,sourceScope:'成都街巷志',questionTokens:Array.from(result.tokens)};
-  assert.equal(await harness([ocr,newBook],[wrongBookCache]).ctx.findCachedAnswer('', 'different-normalized-question', result.tokens, result.revision, result.sourceScope),null);
+  assert.equal(await harness([ocr,newBook],[wrongBookCache]).ctx.findCachedAnswer('', 'different-normalized-question', result.revision, result.sourceScope),null);
 
+  const similar={...wrongBookCache,sourceScope:result.sourceScope,corpusRevision:result.revision,questionNormalized:'大慈寺得名'};
+  assert.equal(await harness([ocr,newBook],[similar]).ctx.findCachedAnswer('dacisi','大慈寺哪年建成',result.revision,result.sourceScope),null);
   // 生成文本不能篡改来源页码、等级或OCR状态。
   const sourceRecord=result.evidence[0];
   const formatted=fresh.ctx.evidenceLines({evidence_basis:[{fragmentId:'photo_book',title:'虚构书名',page:'PDF第999页',grade:'A',statement:'可核对的转述'}]},[sourceRecord]);

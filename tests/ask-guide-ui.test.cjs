@@ -1,4 +1,4 @@
-// 本地预览须已启动。使用已有 Playwright，无生产写入。
+// 默认在本地拦截资源，不访问正式服务。可指定 ASK_PREVIEW_URL 调试旧版界面。
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || '/Users/lingling/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const stub = `
@@ -20,21 +20,38 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  return {result:{ok:true,route:'realtime-model',sourceLabel:'实时检索生成',evidenceCount:1,answer:'结论\\n武侯祠攻心联由赵藩撰写。\\n\\n文献依据\\n1｜《成都街巷志》｜PDF第299—300页\\n1902年赵藩撰写攻心联。\\n证据 A'}};
 }})};`;
 (async()=>{
- const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH || '/Users/lingling/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell'});
+ const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:'chrome'});
  try {
  const page=await browser.newPage({viewport:{width:1440,height:1000}}), errors=[];
+ page.setDefaultTimeout(5000);
+ if(!process.env.ASK_PREVIEW_URL)await page.route('**/*',r=>{
+   const file=new URL(r.request().url()).pathname.split('/').pop();
+   if(['index.html','points.json','home.bundle.js','home.bundle.css'].includes(file))
+     return r.fulfill({path:file,headers:{'access-control-allow-origin':'*'}});
+   return r.abort();
+ });
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/cloudbase.full.js*',route=>route.fulfill({contentType:'text/javascript',body:stub}));
- let pointsRequest;await page.route('**/points.json*',route=>{pointsRequest=route});
+ let pointsRequest;if(process.env.ASK_PREVIEW_URL)await page.route('**/points.json*',route=>{pointsRequest=route});
  if (process.env.ASK_LOCAL_BUNDLE) {
    for (const file of ['home.bundle.js','home.bundle.css']) {
      await page.route('**/'+file+'*', route=>route.fulfill({path:file}));
    }
  }
- await page.goto(process.env.ASK_PREVIEW_URL || 'http://127.0.0.1:8775/',{waitUntil:'domcontentloaded'});
- await page.getByRole('button',{name:'02 问图 向馆藏文献提问'}).click();
+ await page.goto(process.env.ASK_PREVIEW_URL || 'https://preview.test/index.html',{waitUntil:'domcontentloaded'});
+ const desk=!process.env.ASK_PREVIEW_URL;
+ if(desk){
+   await page.locator('[data-desk=ask]').click();
+   const answers=[/九贤桥/,/九个桥洞/,/20世纪40年代/];
+   for(const [index,answer] of answers.entries()){
+     await page.locator('.ask-prompt').nth(index).click();
+     assert.match(await page.locator('.is-latest-answer .ai-answer-paragraph').innerText(),answer);
+     assert.ok(await page.locator('.is-latest-answer .ai-answer-references').count());
+     await page.locator('#aiClearConversation').click();
+   }
+ }else await page.getByRole('button',{name:'02 问图 向馆藏文献提问'}).click();
  await page.locator('#aiPointSelect').selectOption('wuhouci');
- await pointsRequest.continue();
+ if(!desk)await pointsRequest.continue();
  await page.locator('.map-marker[data-point-id="wuhouci"].active').waitFor({state:"attached"});
  assert.match(await page.locator('#pointPickerCurrent').textContent(),/武侯祠/);
  const points = require('../points.json');
@@ -45,6 +62,7 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
    const marker = page.locator(`.map-marker[data-point-id="${id}"]`);
    assert.equal(await marker.evaluate(el=>el.classList.contains('active')),true,id);
    await picker.selectOption('all');
+   if(desk)continue;
    await marker.evaluate(el=>el.click());
    assert.equal(await picker.inputValue(),id);
    assert.ok(await picker.isVisible());
@@ -74,32 +92,16 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  // 有页码时显示页码。
  assert.equal(await latest.locator('small.ai-answer-references').innerText(),'参考《成都街巷志》 · PDF第299—300页');
  await page.evaluate(()=>window.__askTest.mode='raw');
- await input.fill('请查找新增文献中的武侯祠');await send.click();
- await latest.getByRole('button',{name:'重试这一问'}).waitFor();
- assert.match(await latest.locator('.ai-answer-references').innerText(),/参考《成都街巷志》/);
- assert.equal(await latest.locator('.ai-answer-paragraph').count(),1);
- const rawText=await latest.innerText();
- assert.doesNotMatch(rawText,/OCR|证据 C|录入原文/);
- assert.match(rawText,/PDF第9页（右页）\s*“支矶石街原文节选。”/);
- assert.doesNotMatch(rawText,/待核|已复核/);
- assert.equal(await latest.locator('[data-open-evidence]').count(),0);
- await input.fill('原文回退重试也保留草稿');await page.evaluate(()=>window.__askTest.mode='success');
- await latest.getByRole('button',{name:'重试这一问'}).click();
- await latest.getByText('武侯祠攻心联由赵藩撰写。',{exact:true}).waitFor();
- assert.equal(await input.inputValue(),'原文回退重试也保留草稿');
- for(const mode of ['network','MODEL_TIMEOUT','MODEL_BUSY','empty','invalid','timeout']) {
+ for(const mode of ['raw','network','MODEL_TIMEOUT','MODEL_BUSY','empty','invalid','timeout']) {
    await page.evaluate(mode=>window.__askTest.mode=mode,mode);
    await input.fill('武侯祠的攻心联是什么时候出现的？');await send.click();
-   await latest.getByRole('button',{name:'重试这一问'}).waitFor();
+   await latest.locator('.ai-answer-paragraph').filter({hasText:'1902'}).waitFor();
+   assert.match(await latest.innerText(),/赵藩/);
    assert.match(await latest.innerText(),/《成都街巷志》/);
-   assert.match(await latest.innerText(),/尚未判定能否回答/);
+   assert.doesNotMatch(await latest.innerText(),/未完成|重试|仅返回|暂时|支矶石/);
    assert.equal(await input.isEnabled(),true);
  }
  await page.evaluate(()=>window.__askTest.mode='success');
- await input.fill('这是一段尚未发送的草稿');
- await latest.getByRole('button',{name:'重试这一问'}).click();
- await latest.getByText('武侯祠攻心联由赵藩撰写。',{exact:true}).waitFor();
- assert.equal(await input.inputValue(),'这是一段尚未发送的草稿');
  // 同地点相似问法不会误用古图那道预置答案。
  await input.fill('九眼桥名称由来和历史长度是多少？');await send.click();
  await latest.getByText('武侯祠攻心联由赵藩撰写。',{exact:true}).waitFor();
@@ -119,7 +121,15 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  // 排队处理不得擦掉尚未提交的第四问。
  assert.equal(await input.inputValue(),'不能丢失的第四问');
  for(const [width,height] of [[1440,1000],[390,844],[320,640]]) {
-   await page.setViewportSize({width,height});await page.locator('#mapAiDrawer').scrollIntoViewIfNeeded();
+   await page.setViewportSize({width,height});
+   if(desk){
+     const form=await page.locator('#aiAskForm').boundingBox();
+     assert.ok(form.x>=0&&form.x+form.width<=width);
+     assert.ok(await input.isVisible());
+     assert.ok(await latest.isVisible());
+     continue;
+   }
+   await page.locator('#mapAiDrawer').scrollIntoViewIfNeeded();
    assert.equal(await page.locator('#mapCanvas:visible,.map-hub-toolbar:visible,#pointPickerCurrent:visible,#mapDetailPanel:visible').count(),0);
    const drawer=await page.locator('#mapAiDrawer').boundingBox();
    assert.ok(drawer.width>=Math.min(850,width*.75),JSON.stringify(drawer));
@@ -127,6 +137,7 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
    const form=await page.locator('#aiAskForm').boundingBox();assert.ok(form.x>=0&&form.x+form.width<=width);
    assert.ok(await input.isVisible());
  }
+ if(desk){assert.deepEqual(errors,[]);console.log('PASS: 3 suggestions, 7 failures, IME, queue, sources, 29 points, 3 viewports');return;}
  for(const mode of ['explore','memory']){
    await page.locator(`.map-entry-card[data-map-mode="${mode}"]`).click();
    await page.locator('#mapCanvas').waitFor();
@@ -188,6 +199,6 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  assert.equal(await oldPage.locator('#contributionPlace').inputValue(),'jiuyanqiao');
  await oldPage.close();
  assert.deepEqual(errors,[]);
- console.log('PASS: real UI init, IME, 6 failure paths, retry/draft preservation, queue/context, 3 viewports');
+ console.log('PASS: real UI init, IME, 7 failure paths, draft preservation, queue/context, 3 viewports');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
