@@ -3048,9 +3048,11 @@ p {
 }
 
 .archive-metrics__grid > div { padding: 14px; background: rgba(255, 250, 240, .94); }
-.archive-metrics__grid dt { color: var(--cinnabar-dark); font-family: "Helvetica Neue", Arial, sans-serif; font-size: 1.6rem; font-weight: 500; font-variant-numeric: lining-nums tabular-nums; }
+.archive-metrics__grid dt { color: var(--cinnabar-dark); font-size: 1.375rem; }
 .archive-metrics__grid dd { margin: 4px 0 0; color: var(--ink-soft); font-size: .72rem; }
 .archive-metrics__grid .is-live dt { color: var(--qing-deep); }
+
+.archive-metrics > p { margin: 12px 0 0; font-size: .875rem; color: var(--ink-soft); text-wrap: balance; }
 
 .archive-evidence-grades {
   display: flex;
@@ -3062,7 +3064,7 @@ p {
   font-size: .7rem;
 }
 
-.archive-evidence-grades b { padding: 4px 8px; border: 1px solid var(--line); background: #fffaf0; color: var(--ink); }
+.archive-evidence-grades b { font-weight: 500; padding: 4px 8px; border: 1px solid var(--line); background: #fffaf0; color: var(--ink); }
 
 .detail-source-card__head {
   display: flex;
@@ -4821,6 +4823,8 @@ body.scene-overlay-open {
 .project-drawer__head button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: transparent; cursor: pointer; }
 .project-drawer .archive-section,
 .project-drawer .about-section { margin: 0 0 28px; padding: 0; border: 0; background: transparent; }
+#projectDrawerContent { font-family: var(--sans, sans-serif); font-variant-numeric: lining-nums proportional-nums; }
+.archive-quantity { white-space: nowrap; }
 .project-drawer .archive-grid { grid-template-columns: 1fr; }
 .project-drawer .archive-section .section-label,
 .project-drawer .archive-intro h2,
