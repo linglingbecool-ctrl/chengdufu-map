@@ -13,6 +13,14 @@ function harness(records, cache = []) {
   vm.runInNewContext(source,ctx);return {ctx,main:ctx.exports.main,getPayload:()=>modelPayload};
 }
 (async()=>{
+  // 单个点位的其他主题再高频，也不能漏掉正文直接回答问题的短摘要。
+  const goats = harness([
+    ...Array.from({length:9},(_,i)=>({fragment_id:'history'+i,record_type:'ocr_chunk',excerpt:'青羊宫二仙庵花会。'.repeat(58)})),
+    {point_id:'qingyanggong',fragment_id:'goats',source_title:'《成都街巷志》',pdf_page_start:530,normalized_summary:'单角铜羊1723年获赠，双角铜羊1829年在成都铸造。'}
+  ]);
+  const goatAnswer=await goats.main({question:'青羊宫的两只铜羊分别是什么时候来的？'});
+  assert.match(goatAnswer.answer,/^结论\n.*1723年.*1829年/);
+  assert.equal(goats.getPayload().evidence_records_json[0].fragmentId,'goats');
   const records=Array.from({length:1001},(_,i)=>({_id:`other${i}`,fragment_id:`other${i}`,normalized_summary:'不相关材料'}));
   const bridge = harness([
     {point_id:'jiuyanqiao',fragment_id:'jiuyanqiao_jiexiang_p126_01',source_title:'《成都街巷志》',pdf_page_start:126,normalized_summary:'书中记1593年开始建桥，九洞，天启年间改名锁江桥。'},
