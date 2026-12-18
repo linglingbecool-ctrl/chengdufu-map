@@ -23,8 +23,8 @@ const db = {
     queue=run.catch(()=>{}); return run; // SDK may resolve void, not callback result.
   }
 };
-function load(path, uid) {
-  const context={exports:{},console:{error(){}},require:name=>name==='@cloudbase/node-sdk'?{init:()=>({database:()=>db,auth:()=>({getUserInfo:()=>uid?{uid}:{}})})}:require(name)};
+function load(path, uid, isAnonymous=true) {
+  const context={exports:{},console:{error(){}},require:name=>name==='@cloudbase/node-sdk'?{init:()=>({database:()=>db,auth:()=>({getUserInfo:()=>uid?{uid,isAnonymous}:{}})})}:require(name)};
   vm.runInNewContext(fs.readFileSync(path,'utf8'),context);return context.exports.main;
 }
 (async()=>{
@@ -52,6 +52,14 @@ function load(path, uid) {
   failWrite=true;const before=JSON.stringify(state);assert.equal((await a({memoryId:'memory-a',liked:true})).ok,false);assert.equal(JSON.stringify(state),before);failWrite=false;
   failRead=true;assert.equal((await a({memoryId:'memory-a',liked:true})).ok,false);assert.equal(JSON.stringify(state),before);failRead=false;
   await b({memoryId:'memory-a',liked:false}); assert.equal(state.memoryLikeTotals['memory-a'].count,0);
+  state.memoryAccountLinks={a:{sourceUid:'alice',targetUid:'account'}};
+  await a({memoryId:'memory-a',liked:true});
+  const readAccount=load('cloud-functions/getPublicMemories/index.js','account',false);
+  const setAccount=load('cloud-functions/setMemoryLike/index.js','account',false);
+  assert.equal((await readAccount({})).memories[0].likedByMe,true);
+  assert.equal((await setAccount({memoryId:'memory-a',liked:true})).likeCount,1);
+  assert.equal((await setAccount({memoryId:'memory-a',liked:false})).likeCount,0);
+  assert.equal((await readA({})).memories[0].likedByMe,false);
   const script=fs.readFileSync('script.js','utf8');
   const helpers=script.slice(script.indexOf('function memoryLikeCount('),script.indexOf('async function setPublicMemoryLike('));
   const context=vm.createContext({});vm.runInContext(helpers,context);

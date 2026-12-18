@@ -1,7 +1,7 @@
 /* Phone photos: local validation/conversion only; no new service or dependency. */
 (() => {
   "use strict";
-  const MAX_COUNT = 3, MAX_SOURCE_SIZE = 20 * 1024 * 1024, MAX_UPLOAD_SIZE = 5 * 1024 * 1024;
+  const MAX_COUNT = 5, MAX_SOURCE_SIZE = 20 * 1024 * 1024, MAX_UPLOAD_SIZE = 5 * 1024 * 1024;
   const types = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif" };
 
   function imageType(file) {
@@ -101,7 +101,7 @@
     }
   }
 
-  const api = { imageType, validate, detectType, prepare };
+  const api = { maxCount: MAX_COUNT, imageType, validate, detectType, prepare };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.tuhuiImages = api;
 })();

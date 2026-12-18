@@ -11,13 +11,15 @@ const auth = app.auth();
 const isPublished = post => post?.status === "approved" && post.consentToPublish === true && post.rightsConfirmed === true;
 const receivedFilter = (memoryId, ownerIds) => ({ memoryId, status: "approved", userId: db.command.nin(ownerIds) });
 
-async function receivedCounts(posts, ownerIds) {
+async function receivedCounts(posts, ownerIds, unreadOnly = false) {
   const ids = posts.filter(isPublished).map(post => post._id);
-  const counts = Object.fromEntries(ids.map(id => [id, 0]));
+  const counts = unreadOnly ? {} : Object.fromEntries(ids.map(id => [id, 0]));
   // Group on the server so opening the panel never downloads comment bodies.
   for (let i = 0; i < ids.length; i += 50) {
+    const filter = receivedFilter(db.command.in(ids.slice(i, i + 50)), ownerIds);
+    if (unreadOnly) filter.postRead = false; // Historical comments have no flag.
     const result = await db.collection("memoryComments").aggregate()
-      .match(receivedFilter(db.command.in(ids.slice(i, i + 50)), ownerIds))
+      .match(filter)
       .group({ _id: "$memoryId", count: db.command.aggregate.sum(1) }).limit(50).end();
     if (!Array.isArray(result?.data)) throw new Error("留言数量读取失败");
     for (const row of result.data) counts[row._id] = row.count;
@@ -28,6 +30,7 @@ async function receivedCounts(posts, ownerIds) {
 const sentFilter = ownerIds => ({ status: "approved", userId: db.command.in(ownerIds) });
 const replyFilter = ids => ({ status: "approved", replyToUserId: db.command.in(ids), userId: db.command.nin(ids) });
 const validCommentId = id => typeof id === "string" && /^\d{13}-[a-f0-9]{32}$/.test(id);
+const validPageIds = ids => Array.isArray(ids) && ids.length > 0 && ids.length <= 20 && ids.every(validCommentId);
 
 async function publicPostsFor(batch) {
   const result = await db.collection("contributions").where({
@@ -43,7 +46,7 @@ async function replySummary(ownerIds, full) {
   if (!full) filter.replyRead = false;
   let count = 0, unread = 0;
   // Only scan this reader's small inbox, 50 references per page. For high-volume
-  // accounts use an indexed summary per public post. Home only needs one match.
+  // accounts use an indexed summary per public post. The home badge caps at 99+.
   while (true) {
     const page = await db.collection("memoryComments").where(filter).orderBy("_id", "desc")
       .field({ _id: true, memoryId: true, replyRead: true }).limit(50).get();
@@ -55,14 +58,14 @@ async function replySummary(ownerIds, full) {
       count++;
       if (!c.replyRead) unread++;
     }
-    if (page.data.length < 50 || (!full && unread)) break;
+    if (page.data.length < 50 || (!full && unread > 99)) break;
     filter._id = db.command.lt(page.data[49]._id);
   }
   return { unreadReplies: unread, ...(full ? {replyCount: count} : {}) };
 }
 
 async function readReplies(ids, ownerIds) {
-  if (!Array.isArray(ids) || !ids.length || ids.length > 20 || !ids.every(validCommentId))
+  if (!validPageIds(ids))
     return { ok: false, message: "回复编号无效。" };
   const result = await db.collection("memoryComments").where({
     ...replyFilter(ownerIds), _id: db.command.in(ids), replyRead: false
@@ -90,12 +93,23 @@ async function personalCommentPage(event, ownerIds) {
     const parent = Array.isArray(result?.data) ? result.data[0] : result?.data;
     if (!isPublished(parent) || !ownerIds.includes(parent.userId)) return { ok: false, message: "无法查看这篇投稿的留言。" };
     filter = receivedFilter(memoryId, ownerIds);
+    if (event.view === "readReceived") {
+      if (!validPageIds(event.ids)) return { ok: false, message: "留言编号无效。" };
+      const saved = await db.collection("memoryComments").where({
+        ...filter, _id: db.command.in(event.ids), postRead: false
+      }).update({ postRead: true });
+      if (!saved || saved.code) throw new Error("已读状态暂未保存");
+      return { ok: true };
+    }
   }
   if (cursor) filter._id = db.command.lt(cursor);
   const page = await db.collection("memoryComments").where(filter).orderBy("_id", "desc").limit(21).get();
   if (!Array.isArray(page?.data)) throw new Error("留言读取失败");
   const batch = page.data.slice(0, 20);
   const items = batch.map(({ _id: id, nickname, text, createdAt }) => ({ id, nickname, text, createdAt }));
+  if (!sent && !replies) batch.forEach((c, i) => {
+    if (c.postRead === false) items[i].unread = true;
+  });
   if ((sent || replies) && batch.length) {
     const publicPosts = await publicPostsFor(batch);
     if (replies) {
@@ -147,17 +161,18 @@ exports.main = async (event = {}) => {
     if (!Array.isArray(links?.data)) throw new Error("账号关联读取失败，请重试。");
     if (links.data.length > 50) throw new Error("关联浏览器较多，请联系馆员协助读取全部记录。");
     const ownerIds = [...new Set([callerId, ...(links.data || []).map(link => link.sourceUid).filter(Boolean)])];
-    if (event.view === "unreadReplies") return { ok: true, ...await replySummary(ownerIds, false) };
+    const unreadOnly = event.view === "unreadReplies";
     if (event.view === "readReplies") return await readReplies(event.ids, ownerIds);
-    if (["receivedComments", "sentComments", "replies"].includes(event.view)) return await personalCommentPage(event, ownerIds);
+    if (["receivedComments", "readReceived", "sentComments", "replies"].includes(event.view)) return await personalCommentPage(event, ownerIds);
     const data = [];
     for (const userId of ownerIds) {
       let cursor = "";
       while (true) {
         const filter = { userId };
         if (cursor) filter._id = db.command.gt(cursor);
-        const page = await db.collection("contributions").where(filter)
-          .orderBy("_id", "asc").limit(100).get();
+        let query = db.collection("contributions").where(filter).orderBy("_id", "asc");
+        if (unreadOnly) query = query.field({ _id: true, status: true, consentToPublish: true, rightsConfirmed: true });
+        const page = await query.limit(100).get();
         if (!Array.isArray(page?.data)) throw new Error("投稿读取失败，请重试。");
         const rows = page.data;
         data.push(...rows);
@@ -165,6 +180,14 @@ exports.main = async (event = {}) => {
         cursor = rows[rows.length - 1]._id;
       }
     }
+    const notifications = {};
+    if (unreadOnly || event.includeReplies === true) {
+      try { Object.assign(notifications, await replySummary(ownerIds, !unreadOnly && event.includeReceivedCounts === true)); }
+      catch (error) { console.warn("Reply counts unavailable", error); }
+      try { notifications.unreadReceived = await receivedCounts(data, ownerIds, true); }
+      catch (error) { console.warn("Unread comments unavailable", error); }
+    }
+    if (unreadOnly) return { ok: true, ...notifications };
     data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     let commentCounts;
@@ -180,11 +203,6 @@ exports.main = async (event = {}) => {
         sentCount = result.total;
       } catch (error) { console.warn("Sent comment count unavailable", error); sentCount = null; }
     }
-    let replies = {};
-    if (event.includeReplies === true) {
-      try { replies = await replySummary(ownerIds, event.includeReceivedCounts === true); }
-      catch (error) { console.warn("Reply counts unavailable", error); }
-    }
     const numbered = await numbers.decorate(db, callerId, data);
     const items = data.map((item) => ({
       id: item._id || "",
@@ -199,7 +217,7 @@ exports.main = async (event = {}) => {
       materialType: item.materialType || "text",
       imageCount: Number(item.imageCount) || 0,
       imageFileIds: Array.isArray(item.imageFileIds)
-        ? item.imageFileIds.slice(0, 3)
+        ? item.imageFileIds.slice(0, 5)
         : [],
       status: item.status || "pending",
       aiReviewStatus: item.aiReviewStatus || "",
@@ -275,7 +293,7 @@ exports.main = async (event = {}) => {
       },
       badges,
       badgeNumbers: numbered.badges,
-      ...replies,
+      ...notifications,
       ...(sentCount !== undefined ? {sentCount} : {}),
       ...(commentCounts !== undefined ? { receivedCounts: commentCounts } : {}),
       items

@@ -160,7 +160,7 @@ async function resolveImageUrls(items) {
 
   const urlMap = new Map();
   // CloudBase limits each request to 50 files. A page can contain 100 posts
-  // with up to 3 photos each; keep batches independent if one request fails.
+  // with up to 5 photos each; keep batches independent if one request fails.
   for (let index = 0; index < fileIds.length; index += 50) {
     try {
       const result = await cloudApp.getTempFileURL({
@@ -485,7 +485,7 @@ function createReviewCard(item) {
 
   if (imageUrls.length) {
     imageContainer.innerHTML = imageUrls
-      .slice(0, 3)
+      .slice(0, 5)
       .map(
         (url) => `
           <img

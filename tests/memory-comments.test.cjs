@@ -32,12 +32,13 @@ const submit=(extra={})=>({action:'submit',memoryId:'p',text:'这段校园记忆
   assert.equal((await a(submit({nickname:'名'.repeat(21)}))).code,'INVALID_INPUT');
   assert.equal((await a(submit({consent:false}))).code,'INVALID_INPUT');
   assert.equal((await a(submit({memoryId:{$ne:''}}))).code,'INVALID_INPUT');
-  const input=submit({status:'pending',uid:'staff',reviewedBy:'staff'});
+  const input=submit({status:'pending',uid:'staff',reviewedBy:'staff',postRead:true});
   const responses=await Promise.all([a(input),a(input),a(input)]);
   assert(responses.every(r=>r.ok&&r.status==='approved'));assert.equal(new Set(responses.map(r=>r.id)).size,1);
   const id=responses[0].id;
   assert.equal(Object.keys(state.memoryComments).length,1);assert.equal(state.memoryComments[id].status,'approved');assert.equal(state.memoryComments[id].userId,'alice');
   assert.equal(state.memoryComments[id].reviewedBy,undefined);
+  assert.equal(state.memoryComments[id].postRead,false);
   assert.equal((await a({...input,text:'changed'})).code,'REQUEST_CONFLICT');
   const visible=(await b({action:'list',memoryId:'p'})).items[0];
   assert.equal(visible.text,input.text);assert.equal(Object.keys(visible).sort().join(','),'createdAt,id,nickname,text');
@@ -93,6 +94,7 @@ const submit=(extra={})=>({action:'submit',memoryId:'p',text:'这段校园记忆
   assert.equal((await b({...reply,replyToId:page2.items[1].id})).code,'REQUEST_CONFLICT');
   assert.equal(state.memoryComments[r1.id].replyToUserId,owner);
   assert.equal(state.memoryComments[r1.id].replyRead,false);
+  assert.equal(state.memoryComments[r1.id].postRead,undefined);
   now++;
   const r2=await a(submit({nickname:'小林',replyToId:r1.id}));
   assert.equal(state.memoryComments[r2.id].threadId,root);

@@ -17,7 +17,7 @@ const root = path.resolve(__dirname, '..');
       return route.fulfill({path:file, headers:{'access-control-allow-origin':'*'}});
     });
     await page.addInitScript(() => {
-      window.testSmsCalls = 0;
+      window.testOtpCalls = 0;
       window.testSaved = 0;
       window.testUser = {id:'fixture'};
       window.cloudbase = {init:() => ({
@@ -25,22 +25,23 @@ const root = path.resolve(__dirname, '..');
           signInAnonymously:async () => ({data:{}}),
           getSession:async () => ({data:{session:{user:window.testUser}}}),
           getUser:async () => ({data:{user:window.testUser}}),
-          signInWithOtp:async () => { window.testSmsCalls++; return {error:{category:'PROVIDER_NOT_ENABLED',message:'短信验证码未开启'}}; }
+          signInWithOtp:async () => { window.testOtpCalls++; return {error:{category:'PROVIDER_NOT_ENABLED',message:'邮件验证码未开启'}}; }
         },
         database:() => ({collection:() => ({add:async () => { window.testSaved++; return {_id:'fixture'}; }})}),
         callFunction:async () => ({result:{ok:true,items:[],summary:{}}})
       })};
     });
+    page.setDefaultTimeout(5500);
     await page.goto('https://preview.test/index.html');
     await page.waitForFunction(() => typeof cloudReady !== 'undefined' && cloudReady);
-    await page.evaluate(() => { window.TUHUI_CONFIG = {...window.TUHUI_CONFIG,smsLoginAvailable:false}; });
-    await page.locator('#myMemoryButton').click();
+    await page.evaluate(() => { window.TUHUI_CONFIG = {...window.TUHUI_CONFIG,smsLoginAvailable:false,emailLoginAvailable:false}; });
+    await page.locator('[data-desk="mine"]').click();
     const account = page.locator('#myMemoryPanel [data-account-note]');
     await account.waitFor();
     assert.equal(await account.innerText(), '请用投稿时的设备和浏览器查看。');
     assert.equal(await account.getByRole('button').count(), 0);
-    await page.evaluate(() => closeMyMemoryPanel());
-    await page.locator('#contributeMemoryHeroButton').click();
+    await page.locator('[data-desk="write"]').click();
+    await page.evaluate(() => openContributionModal(null));
     await page.locator('#contributionPlace').selectOption('dufucaotang');
     await page.locator('#contributionContent').fill('这是隔离环境的投稿检查。');
     await page.locator('#memoryNextStep').click();
@@ -61,19 +62,19 @@ const root = path.resolve(__dirname, '..');
     await dialog.getByText('当前账号：138****0000').waitFor();
     assert(await dialog.locator('[data-account-signout]').isVisible());
     assert.equal(await dialog.locator('[data-account-form]').isVisible(), false);
-    assert.equal(await page.evaluate(() => window.testSmsCalls), 0);
+    assert.equal(await page.evaluate(() => window.testOtpCalls), 0);
 
     await dialog.locator('[data-account-close]').click();
     await page.evaluate(() => {
-      window.TUHUI_CONFIG = {...window.TUHUI_CONFIG,smsLoginAvailable:true};
+      window.TUHUI_CONFIG = {...window.TUHUI_CONFIG,smsLoginAvailable:false,emailLoginAvailable:true};
       window.testUser = {id:'fixture'};
       window.dispatchEvent(new CustomEvent('tuhui:cloud-ready',{detail:{ready:true}}));
     });
     await done.getByText('绑定／登录').click();
-    await dialog.locator('[name=phone]').fill('13800000000');
+    await dialog.locator('[name=email]').fill('fixture@example.com');
     await dialog.locator('[data-account-send]').click();
-    await dialog.getByText(/网站的短信登录服务尚未开通/).waitFor();
-    assert.equal(await page.evaluate(() => window.testSmsCalls), 1);
+    await dialog.getByText(/网站的邮件登录服务尚未开通/).waitFor();
+    assert.equal(await page.evaluate(() => window.testOtpCalls), 1);
     console.log('PASS: paused SMS, anonymous submission, existing account management and sender error feedback.');
   } finally { await browser.close(); }
 })().catch(error => {console.error(error); process.exitCode=1;});

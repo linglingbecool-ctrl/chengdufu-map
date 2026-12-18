@@ -4,7 +4,7 @@
 // 版本：2026-08-12-V3-零模型智能整理接入
 // ===============================================
 
-const APP_VERSION = "20261028-history-paragraphs";
+const APP_VERSION = "20261218-desk01";
 // Resolve display assets beside the loaded script, including the static mirror.
 const STATIC_ASSET_BASE = new URL("./", document.currentScript?.src || location.href).href;
 
@@ -141,6 +141,7 @@ let approvedMemoriesByPoint =
  */
 let myContributionData = null;
 let personalReadEpoch = 0;
+let notificationVersion = 0;
 
 let myContributionPointState =
   new Map();
@@ -1951,12 +1952,27 @@ function updateMyMemoryNav() {
 
   countElement.hidden =
     total <= 0;
-  const unread = myContributionData?.unreadReplies > 0;
-  for (const button of document.querySelectorAll('#myMemoryButton, [data-my-filter="replies"]')) {
-    button.classList.toggle("has-unread-replies", unread);
-    if (unread) button.setAttribute("aria-label", (button.id ? "我的记忆" : "回复我的") + "，有未读回复");
-    else button.removeAttribute("aria-label");
+  const byPost = myContributionData?.unreadReceived || {};
+  const received = Object.values(byPost).reduce((sum, n) => sum + n, 0);
+  const replies = myContributionData?.unreadReplies || 0;
+  function badge(button, count) {
+    if (!button) return;
+    button.classList.toggle("has-unread-replies", count > 0);
+    if (count > 0) {
+      button.dataset.unread = count > 99 ? "99+" : String(count);
+      const label = button.id === "myMemoryButton" ? "我的记忆" : button.textContent.trim();
+      button.setAttribute("aria-label", label + "，" + button.dataset.unread + " 条未读");
+    } else {
+      delete button.dataset.unread;
+      button.removeAttribute("aria-label");
+    }
   }
+  badge(document.querySelector("#myMemoryButton"), received + replies);
+  badge(document.querySelector('[data-desk="mine"]'), received + replies);
+  badge(document.querySelector('[data-my-filter="received"]'), received);
+  badge(document.querySelector('[data-my-filter="replies"]'), replies);
+  for (const section of document.querySelectorAll("[data-received-for]"))
+    badge(section.querySelector("summary"), byPost[section.dataset.receivedFor] || 0);
 }
 
 /**
@@ -1968,6 +1984,7 @@ function updateMyMemoryNav() {
 async function loadMyContributions() {
   const includeReceivedCounts = document.querySelector("#myMemoryPanel")?.hidden === false;
   const epoch = personalReadEpoch;
+  const version = ++notificationVersion;
   if (
     !cloudReady ||
     !cloudApp ||
@@ -2012,10 +2029,11 @@ async function loadMyContributions() {
       result.receivedCounts = myContributionData.receivedCounts;
     if (!includeReceivedCounts && myContributionData?.sentCount !== undefined)
       result.sentCount = myContributionData.sentCount;
-    if (!includeReceivedCounts && myContributionData?.replyCount !== undefined) {
+    if (!includeReceivedCounts && myContributionData?.replyCount !== undefined)
       result.replyCount = myContributionData.replyCount;
-      result.unreadReplies = myContributionData.unreadReplies;
-    }
+    for (const key of ["unreadReplies", "unreadReceived"])
+      if ((result[key] === undefined || version !== notificationVersion) && myContributionData)
+        result[key] = myContributionData[key];
     myContributionData =
       result;
 
@@ -2678,6 +2696,10 @@ function renderMyMemoryPanel() {
   const receivedTotal = received ? Object.values(received).reduce((sum, n) => sum + n, 0) : null;
   const filteredItems = (myMemoryFilter === "liked" ? likedItems : items).filter(item => myMemoryFilter === "all" || myMemoryFilter === "liked" || (myMemoryFilter === "received" ? received?.[item.id] > 0 : myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
   const sent = myMemoryFilter === "sent";
+  if (myMemoryFilter === "received") {
+    const unread = myContributionData.unreadReceived || {};
+    filteredItems.sort((a, b) => Number(!!unread[b.id]) - Number(!!unread[a.id]));
+  }
   const replies = myMemoryFilter === "replies";
   const footprintsHtml = sent || replies
     ? `<div ${replies ? "data-my-replies" : "data-sent-comments"}><div data-personal-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></div>`
@@ -2814,7 +2836,7 @@ function renderMyMemoryPanel() {
     </section>
 
     <div class="my-memory-stats" role="group" aria-label="筛选我的记忆">
-      ${[["all", "留下记忆", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["replies", "回复我的", myContributionData.replyCount ?? "—"], ["sent", "我发出的留言", myContributionData.sentCount ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
+      ${[["all", "我的投稿", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["replies", "回复我的", myContributionData.replyCount ?? "—"], ["sent", "我发出的留言", myContributionData.sentCount ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
     </div>
     <section
       class="my-memory-section" ${sent || replies || myMemoryFilter === "received" ? "hidden" : ""}
@@ -2887,9 +2909,15 @@ function renderMyMemoryPanel() {
   if (retry) retry.onclick = openMyMemoryPanel;
   updateMyMemoryNav();
   contentElement.querySelectorAll("[data-received-for], [data-sent-comments], [data-my-replies]").forEach(section => {
-    window.tuhuiComments.mountPersonal(section, cloudApp, count => {
+    window.tuhuiComments.mountPersonal(section, cloudApp, (count, postId) => {
       if (!myContributionData) return;
-      myContributionData.unreadReplies = Math.max(0, (myContributionData.unreadReplies || 0) - count);
+      notificationVersion++;
+      if (postId) {
+        const unread = myContributionData.unreadReceived;
+        if (unread) unread[postId] = Math.max(0, (unread[postId] || 0) - count);
+      } else {
+        myContributionData.unreadReplies = Math.max(0, (myContributionData.unreadReplies || 0) - count);
+      }
       updateMyMemoryNav();
     });
   });
@@ -2981,6 +3009,7 @@ async function openMyMemoryPanel() {
   await Promise.all([loadMyContributions(), loadApprovedMemories()]);
   await loadPublicMemoryImages();
 
+  if (Object.values(myContributionData?.unreadReceived || {}).some(n => n > 0)) myMemoryFilter = "received";
   renderMyMemoryPanel();
 }
 
@@ -3005,16 +3034,18 @@ function closeMyMemoryPanel() {
 }
 
 function bindMyMemoryButtons() {
-  // On returning to the tab check for replies without reloading photos or posts.
+  // Refresh direct comments and replies on return, without downloading photos or comment bodies.
   document.addEventListener("visibilitychange", async () => {
     const data = myContributionData;
     if (document.hidden || !data || !cloudReady || document.querySelector("#myMemoryPanel")?.hidden === false) return;
+    const version = ++notificationVersion;
     try {
       const result = normalizeFunctionResult(await cloudApp.callFunction({
         name: "getMyContributions", data: {view: "unreadReplies"}, parse: true
       }));
-      if (result?.ok && data === myContributionData && Number.isInteger(result.unreadReplies)) {
-        data.unreadReplies = result.unreadReplies;
+      if (result?.ok && version === notificationVersion && data === myContributionData) {
+        if (Number.isInteger(result.unreadReplies)) data.unreadReplies = result.unreadReplies;
+        if (result.unreadReceived) data.unreadReceived = result.unreadReceived;
         updateMyMemoryNav();
       }
     } catch { /* Opening My Memories also refreshes the inbox. */ }
@@ -3400,7 +3431,7 @@ function ensurePublicMemoryPanel() {
       return;
     }
     if (event.target.closest("[data-public-back]")) {
-      if (publicArchiveReturnFocus?.hasAttribute("data-sent-post")) closePublicMemoryPanel();
+      if (publicArchiveReturnFocus?.hasAttribute("data-sent-post") || publicArchiveReturnFocus?.closest("#desk")) closePublicMemoryPanel();
       else renderPublicFeed(publicArchiveSelectedPlace, true);
       return;
     }
@@ -3630,7 +3661,7 @@ async function openPublicMemoryPanel(point, trigger, postId = "") {
   if (token !== publicArchiveViewToken || panel.hidden) return;
   publicArchivePlaces = collectPublicMemoryPlaces();
   const back = panel.querySelector("[data-public-back]");
-  back.textContent = postId ? "← 返回我的留言" : "← 返回帖子";
+  back.textContent = trigger?.closest("#desk") ? "← 返回公众记忆" : postId ? "← 返回我的留言" : "← 返回帖子";
   if (postId) {
     if (loaded && findPublicMemory(postId)) showPublicMemoryPost(postId, trigger?.dataset.focusComment);
     else {
@@ -3674,6 +3705,7 @@ function closePublicMemoryPanel() {
     personal.hidden = false;
     document.body.classList.add("modal-open");
   }
+  window.tuhuiDesk?.syncLikes();
   publicArchiveReturnFocus?.focus();
 
   publicArchiveReturnFocus =
@@ -6464,10 +6496,10 @@ function ensureContributionModal() {
         <p class="memory-step-progress" id="contributionStepProgress" aria-live="polite"></p>
         <section class="memory-wizard-step" data-memory-step="0" hidden><h3 tabindex="-1">写记忆、选地点和照片</h3>
           <label class="contribution-field"><span>记忆发生的地点</span><select id="contributionPlace" required></select></label>
-          <fieldset class="contribution-photo-field"><legend>添加照片（最多 3 张）</legend>
+          <fieldset class="contribution-photo-field"><legend>添加照片（最多 5 张）</legend>
             <input id="contributionImages" type="file" accept="image/*,.heic,.heif" hidden>
             <div class="contribution-preview" id="contributionPreview">
-              ${[0,1,2].map(i=>`<figure><button type="button" class="photo-slot" data-photo-slot="${i}" aria-describedby="contributionImageHelp"><span>＋ 照片 ${i+1}</span></button><button type="button" class="photo-remove" data-remove-photo="${i}" aria-label="删除第 ${i+1} 张照片" hidden>×</button></figure>`).join("")}
+              ${[0,1,2,3,4].map(i=>`<figure><button type="button" class="photo-slot" data-photo-slot="${i}" aria-describedby="contributionImageHelp"><span>＋ 照片 ${i+1}</span></button><button type="button" class="photo-remove" data-remove-photo="${i}" aria-label="删除第 ${i+1} 张照片" hidden>×</button></figure>`).join("")}
             </div>
             <small id="contributionImageHelp">每格选一张，每张最多 20 MB。</small>
             <p id="contributionImageStatus" class="contribution-status" role="status"></p>
@@ -6700,6 +6732,7 @@ function ensureContributionModal() {
         if (
           event.key === "Escape" &&
           myMemoryPanel &&
+          !document.querySelector('#desk[data-current="mine"]') &&
           !myMemoryPanel.hidden
         ) {
           closeMyMemoryPanel();
@@ -6708,7 +6741,7 @@ function ensureContributionModal() {
     );
 }
 
-async function openContributionModal(point) {
+async function openContributionModal(point, editor = null) {
   ensureContributionModal();
   const token = ++contributionOpenToken;
   contributionReturnFocus = document.activeElement;
@@ -6727,6 +6760,10 @@ async function openContributionModal(point) {
   modal.querySelector("#contributionPlace").innerHTML = pointSelectOptions();
   let saved;
   try { saved=JSON.parse(localStorage.getItem(contributionDraftKey)||"null"); } catch {}
+  if (editor) {
+    saved = editor.fields;
+    selectedContributionFiles = editor.files.slice();
+  }
   if (saved && typeof saved === "object") {
     // One draft per browser identity. Reopening from another map point never silently moves it.
     activeContributionPoint = allPoints.find(p=>p.id===saved.pointId) || activeContributionPoint;
@@ -6742,13 +6779,21 @@ async function openContributionModal(point) {
   renderSelectedMemoryImages(); syncWritingStyleSelection(modal);
   if(currentRewriteDraft) { renderRewriteState(modal,"success"); setRewriteChoice(modal,currentRewriteAccepted); }
   if(!contributionDraftKey) modal.querySelector("#contributionDraftStatus").textContent="账号服务暂未连接，目前无法暂存；关闭前请复制文字。";
-  modal.hidden=false; document.body.classList.add("modal-open"); showMemoryStep(0);
+  modal.hidden=false; document.body.classList.add("modal-open");
+  if (editor) {
+    modal.querySelector("#consentToPublish").checked = editor.allow;
+    modal.querySelector("#rightsConfirmed").checked = editor.rights;
+    modal.querySelector("#contributionDraftStatus").textContent = "";
+  }
+  showMemoryStep(editor ? 1 : 0);
 }
 
 function closeContributionModal() {
   if (document.querySelector("#contributionSubmit")?.disabled) return;
   const modal=document.querySelector("#contributionModal"); if(!modal) return;
-  saveContributionDraft(); contributionOpenToken++;
+  saveContributionDraft();
+  if(!modal.hidden) window.tuhuiDesk?.returnToEditor(modal);
+  contributionOpenToken++;
   modal.hidden=true; activeContributionPoint=null; contributionDraftKey="";
   document.body.classList.remove("modal-open"); resetWritingWorkshop(modal); clearPreviewUrls();
   contributionReturnFocus?.focus({preventScroll:true});
@@ -6817,6 +6862,11 @@ function showMemoryStep(step) {
     const content=currentRewriteAccepted ? currentRewriteDraft : modal.querySelector("#contributionContent").value;
     modal.querySelector("#memoryFinalPreview").innerHTML=`<strong>${escapeHtml(pointPickerName(activeContributionPoint || {}))}</strong>${!getSelectedImages().length ? renderPostCover({originalContent:content},activeContributionPoint || {}) : ""}<p>${escapeHtml(content || "本次以照片记录记忆。")}</p>${getSelectedImages().length ? `<small>${getSelectedImages().length} 张照片</small>` : ""}`;
   }
+  if (contributionStep === 1 && getSelectedImages().length) {
+    const strip = document.createElement("div"); strip.className = "confirm-strip";
+    for(const image of modal.querySelectorAll("#contributionPreview img")) strip.append(image.cloneNode());
+    modal.querySelector("#memoryFinalPreview").prepend(strip);
+  }
   const heading = modal.querySelector(`[data-memory-step="${contributionStep}"] h3`);
   heading.focus({preventScroll:true});
   if (contributionStep === 1) heading.scrollIntoView({block:"start", behavior:"instant"});
@@ -6881,7 +6931,7 @@ function renderSelectedMemoryImages() {
     } else picker.textContent=`＋ 照片 ${slot+1}`;
   });
   const count=getSelectedImages().length;
-  setContributionImageStatus(count===3?"已选满 3 张，可点击照片更换。":`已选 ${count}/3 张`);
+  setContributionImageStatus(count===5?"已选满 5 张，可点击照片更换。":`已选 ${count}/5 张`);
   syncMemoryCover();
 }
 function handleImageSelection() {
@@ -6889,8 +6939,8 @@ function handleImageSelection() {
   if(!added.length)return;
   input.value="";
   const slot=Number(input.dataset.slot);
-  if(!Number.isInteger(slot)||slot<0||slot>=3||added.length!==1){
-    setContributionImageStatus("每格只能选择一张，每次投稿最多 3 张。",true);return;
+  if(!Number.isInteger(slot)||slot<0||slot>=5||added.length!==1){
+    setContributionImageStatus("每格只能选择一张，每次投稿最多 5 张。",true);return;
   }
   const file=added[0], next=selectedContributionFiles.slice();
   if(next.some((old,i)=>old && i!==slot && old.name===file.name && old.size===file.size && old.lastModified===file.lastModified)){
@@ -7473,8 +7523,8 @@ async function handleContributionSubmit(
     const modal=document.querySelector("#contributionModal");
     modal.querySelector("#contributionForm").hidden=true;
     const success=modal.querySelector("#memorySubmissionSuccess");success.hidden=false;
-    success.innerHTML=`<h3 tabindex="-1">投稿已保存，可在『我的记忆』查看。</h3><p>审核通过后将公开。</p>${window.tuhuiAccount?.markup(true) || ""}<button type="button" class="btn primary" data-memory-postcard>生成专属照片</button><button type="button" class="btn ghost" data-memory-finish>返回地图</button>`;
-    success.querySelector("[data-memory-finish]").onclick=()=>{closeContributionModal();focusPersonalLitPoint(submittedPoint);showPersonalLightCelebration(submittedPoint,processingStarted);};
+    success.innerHTML=`<h3 tabindex="-1">投稿已保存，可在『我的记忆』查看。</h3><p>审核通过后将公开。</p>${window.tuhuiAccount?.markup(true) || ""}<button type="button" class="btn primary" data-memory-postcard>生成专属照片</button><button type="button" class="btn ghost" data-memory-finish>完成</button>`;
+    success.querySelector("[data-memory-finish]").onclick=()=>{closeContributionModal();if(window.tuhuiDesk) window.tuhuiDesk.open("mine");else {focusPersonalLitPoint(submittedPoint);showPersonalLightCelebration(submittedPoint,processingStarted);}};
     // Local files let the newly saved contribution export even if temporary cloud URLs are not ready.
     const postcardItem = myContributionData?.items?.find(item => (item.id || item._id) === submissionId) || {
       id: submissionId, pointId: submittedPoint.id, pointName: submittedPoint.nameModern, approximateTime,
@@ -7672,6 +7722,7 @@ async function init() {
     /*
      * 再连接 CloudBase。
      */
+    mountTuhuiDesk();
     await initCloudBase();
 
     /*
@@ -7706,6 +7757,7 @@ async function init() {
   }
 
   catch (error) {
+    document.body.classList.remove("desk-loading");
     for (const entry of [heroContribute, document.getElementById("mobileMemoryButton")]) {
       if (entry?.disabled) {
         entry.textContent = "重新加载投稿地点";

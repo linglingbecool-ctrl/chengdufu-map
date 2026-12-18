@@ -8,6 +8,15 @@ const app = cloudbase.init({
 
 const db = app.database();
 
+
+// Match the 50 linked browsers supported by getMyContributions. Never take a UID from the client.
+async function likeOwners(uid, identity) {
+  if (!uid || identity?.isAnonymous !== false) return uid ? [uid] : [];
+  const result = await db.collection("memoryAccountLinks").where({ targetUid: uid }).limit(51).get();
+  if (!Array.isArray(result?.data) || result.data.length > 50) throw new Error("关联账号读取未完成");
+  return [...new Set([uid, ...result.data.map(r => r.sourceUid).filter(Boolean)])];
+}
+
 exports.main = async (event, context) => {
   try {
     const requestedLimit = Number.isFinite(Number(event?.limit)) ? Math.floor(Number(event.limit)) : 100;
@@ -36,15 +45,17 @@ exports.main = async (event, context) => {
     const identity = app.auth().getUserInfo();
     const uid = identity?.uid || identity?.openId || identity?.customUserId;
     const ids = data.map(item => item._id);
-    const [totals, receipts] = ids.length ? await Promise.all([
+    const owners = ids.length ? await likeOwners(uid, identity) : [];
+    const [totals, ...receipts] = ids.length ? await Promise.all([
       db.collection("memoryLikeTotals").where({ _id: db.command.in(ids) }).limit(100).get(),
-      uid ? db.collection("memoryLikes").where({ _id: db.command.in(ids.map(id => receiptId(id, uid))) }).limit(100).get() : { data: [] }
-    ]) : [{ data: [] }, { data: [] }];
-    if (!Array.isArray(totals?.data) || !Array.isArray(receipts?.data)) throw new Error("赞数读取未完成");
+      ...owners.map(owner => db.collection("memoryLikes")
+        .where({ _id: db.command.in(ids.map(id => receiptId(id, owner))) }).limit(100).get())
+    ]) : [{ data: [] }];
+    if (!Array.isArray(totals?.data) || receipts.some(r => !Array.isArray(r?.data))) throw new Error("赞数读取未完成");
     // Older approved submissions may predate memoryLikeTotals. Preserve their
     // recorded likeCount until the first new vote creates the authoritative total.
     const counts = new Map(totals.data.map(item => [item._id, item.count]));
-    const likedIds = new Set(receipts.data.filter(item => item.liked === true).map(item => item.memoryId));
+    const likedIds = new Set(receipts.flatMap(r => r.data).filter(item => item.liked === true).map(item => item.memoryId));
 
     const memories = data.map((item) => {
       const useCollaborativeDraft =
@@ -101,7 +112,7 @@ exports.main = async (event, context) => {
         createdAt: item.createdAt || null,
 
         imageFileIds: Array.isArray(item.imageFileIds)
-          ? item.imageFileIds.slice(0, 3)
+          ? item.imageFileIds.slice(0, 5)
           : [],
 
         imageCount: Number(item.imageCount) || 0

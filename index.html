@@ -30,16 +30,37 @@
     <meta property="og:image" content="https://tuhuichengdu.cn/chengdu-map-original.jpg" />
 
     <!-- Built with scripts/build-home-assets.cjs; CloudBase loads asynchronously. -->
-    <link rel="stylesheet" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/home.bundle.css?v=5513b527e048" />
-    <script defer fetchpriority="high" src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/home.bundle.js?v=90acd93ee391"></script>
+    <link rel="stylesheet" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261218-desk01/home.bundle.css?v=954f4a93da53" />
+    <script defer fetchpriority="high" src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261218-desk01/home.bundle.js?v=3c3f99d2f7cd"></script>
 
-    <link rel="preload" as="fetch" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/points.json?v=20261028-history-paragraphs" crossorigin />
-    <link rel="preload" as="font" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/media/fonts/chengdu-map-kai.woff" type="font/woff" crossorigin />
+    <link rel="preload" as="fetch" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261218-desk01/points.json?v=20261218-desk01" crossorigin />
+    <link rel="preload" as="font" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261218-desk01/media/fonts/chengdu-map-kai.woff" type="font/woff" crossorigin />
     <link rel="preconnect" href="https://static.cloudbase.net" crossorigin />
     <link rel="preconnect" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com" crossorigin />
   </head>
 
-  <body>
+  <body class="desk-loading">
+    <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden"><defs>
+<symbol id="object-map-pin" viewBox="0 0 72 68">
+ <path fill="#39776a" d="m9 25 16-6-2 39-19 7Z"/>
+ <path fill="#244d44" d="m28 19 17 7 3 39-22-7Z"/>
+ <path fill="#6f9b8b" d="m48 26 15-6 6 38-18 7Z"/>
+ <path d="m7 45 19-6 22 9 17-8" stroke="#fff" stroke-width="3.5" fill="none"/>
+ <path fill="#b44228" stroke="white" stroke-width="3" d="M41 43C36 37 24 26 24 17a17 17 0 1 1 34 0c0 9-12 20-17 26Z"/>
+ <circle cx="41" cy="17" r="6.5" fill="white"/>
+</symbol>
+<symbol id="object-history" viewBox="0 0 72 68">
+ <path fill="#1d3f37" d="M2 15q19-2 34 7 15-9 34-7v43q-15-2-34 6-19-8-34-6Z"/>
+ <path fill="#35695b" stroke="white" stroke-width="3" d="M36 15Q24 6 7 7v43q18 0 29 8 11-8 29-8V7Q48 6 36 15Z"/>
+ <path stroke="white" stroke-width="3.2" stroke-linecap="round" d="M36 15v43M15 21l12 3m-12 8 12 3" fill="none"/>
+ <path d="M48 8 58 5v24l-5-3-5 5Z" fill="#e3ae46"/>
+</symbol>
+<symbol id="object-photo" viewBox="0 0 72 68">
+ <g transform="rotate(12 40 36)"><rect x="24" y="8" width="41" height="43" rx="6" fill="#ab652b"/><rect x="24" y="5" width="41" height="43" rx="6" fill="#d99c36"/><circle cx="55" cy="16" r="5" fill="#fff"/></g>
+ <g transform="rotate(-10 32 34)"><rect x="6" y="13" width="46" height="46" rx="6" fill="#285446"/><rect x="6" y="10" width="46" height="46" rx="6" fill="#fff" stroke="#417365" stroke-width="1.5"/><rect x="10" y="14" width="38" height="32" rx="4" fill="#6899a6"/><circle cx="37" cy="22.5" r="5" fill="#fff"/><path d="M10 37 20 25Q22 23 24 25l16 21H13q-3 0-3-3Z" fill="#234e42"/><path d="M17 46 34 31q2-2 4 0l10 9v3q0 3-3 3" fill="#61a082"/></g>
+ <circle cx="54" cy="49" r="14.5" fill="#fff"/><circle cx="54" cy="49" r="12" fill="#b74427"/><path d="M48 49h12m-6-6v12" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>
+</symbol>
+    </defs></svg>
     <header
       class="site-hero"
       id="top"
@@ -281,11 +302,11 @@
               <div class="map-sheet">
                 <picture>
                 <source media="(max-width: 600px)"
-                  srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/media/optimized/chengdu-map-960.webp 960w"
+                  srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261218-desk01/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261218-desk01/media/optimized/chengdu-map-960.webp 960w"
                   sizes="calc(100vw - 60px)" />
                 <img
                   class="map-image"
-                  src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/media/optimized/chengdu-map-1440.webp"
+                  src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261218-desk01/media/optimized/chengdu-map-1440.webp"
                   width="2400" height="2049" decoding="async"
                   alt="四川大学图书馆馆藏成都府图原图"
                 />
@@ -1030,7 +1051,7 @@
       <div class="walk-scene__layout">
         <div class="walk-map" id="walkMap">
           <div class="walk-map-sheet">
-            <img src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/media/optimized/chengdu-map-1440.webp" srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/media/optimized/chengdu-map-960.webp 960w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261028-desktop02/media/optimized/chengdu-map-1440.webp 1440w" sizes="(max-width: 600px) 300px, (max-width: 900px) 600px, 900px" alt="成都府古图路线底图" width="2400" height="2049" loading="lazy" decoding="async" />
+            <img src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261218-desk01/media/optimized/chengdu-map-1440.webp" srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261218-desk01/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261218-desk01/media/optimized/chengdu-map-960.webp 960w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261218-desk01/media/optimized/chengdu-map-1440.webp 1440w" sizes="(max-width: 600px) 300px, (max-width: 900px) 600px, 900px" alt="成都府古图路线底图" width="2400" height="2049" loading="lazy" decoding="async" />
             <svg class="walk-route-svg" id="walkRouteSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               <polyline id="walkRouteBase" points=""></polyline>
               <polyline id="walkRouteProgress" points=""></polyline>

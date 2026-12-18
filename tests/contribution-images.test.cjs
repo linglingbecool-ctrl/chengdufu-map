@@ -34,7 +34,7 @@ global.document = { createElement() {
   assert.equal((await images.prepare(photo(""))).type, "image/jpeg");
   assert.equal((await images.prepare(photo("application/octet-stream"))).type, "image/jpeg");
   assert.equal((await images.prepare(photo("image/jpg"))).type, "image/jpeg");
-  assert.throws(() => images.validate([small,small,small,small]), /最多选择3/);
+  assert.throws(() => images.validate([small,small,small,small,small,small]), /最多选择5/);
   assert.throws(() => images.validate([photo("image/jpeg","empty.jpg",[])]), /没有读到/);
   assert.throws(() => images.validate([{ name:"huge.jpg",type:"image/jpeg",size:21*MB }]), /超过20MB/);
   assert.doesNotThrow(() => images.validate([{ name:"camera.jpg",type:"image/jpeg",size:20*MB }]));
@@ -80,9 +80,9 @@ global.document = { createElement() {
   input.dataset.slot="2";
   input.files=[sel.selectedContributionFiles[1]];sel.handleImageSelection();assert.equal(sel.selectedContributionFiles.length,2);
   input.files=[photo("image/jpeg","three.jpg")];sel.handleImageSelection();assert.equal(sel.selectedContributionFiles.length,3);
-  input.dataset.slot="3";
+  input.dataset.slot="5";
   input.files=[photo("image/jpeg","four.jpg")];sel.handleImageSelection();assert.equal(sel.selectedContributionFiles.length,3);
-  assert.match(nodes["#contributionImageStatus"].textContent,/最多 3 张/);
+  assert.match(nodes["#contributionImageStatus"].textContent,/最多 5 张/);
   input.dataset.slot="1";input.files=[small,small];sel.handleImageSelection();assert.equal(sel.selectedContributionFiles[1].name,"two.jpg");
   input.files=[photo("image/jpeg","replace.jpg")];sel.handleImageSelection();assert.equal(sel.selectedContributionFiles[1].name,"replace.jpg");
   assert.equal(renders,3);assert.equal(saves,3);
@@ -91,7 +91,7 @@ global.document = { createElement() {
   let uploads=0;
   const context=vm.createContext({window:{tuhuiImages:images},cloudApp:{async uploadFile(){uploads++;return {fileID:"cloud://test"};}},setContributionImageStatus(){},getFileExtension:()=>"jpg",createRandomId:()=>"test",Date,Error});
   vm.runInContext(source,context);
-  await assert.rejects(context.uploadContributionImages({id:"test"},[small,small,small,small],{}),/最多选择3/);assert.equal(uploads,0);
+  await assert.rejects(context.uploadContributionImages({id:"test"},[small,small,small,small,small,small],{}),/最多选择5/);assert.equal(uploads,0);
   await assert.rejects(context.uploadContributionImages({id:"test"},[small,photo("image/jpeg","fake.jpg",Buffer.from("bad"))],{}),/不是支持/);
   assert.equal(uploads,0); // A bad later photo cannot trigger partial uploads.
   const status={};

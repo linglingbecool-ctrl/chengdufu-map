@@ -193,14 +193,21 @@
         const result=await personal({view:replies?"replies":sent?"sentComments":"receivedComments",memoryId:section.dataset.receivedFor,cursor});
         if(!Array.isArray(result.items))throw Error("留言暂时无法读取。");
         if(current!==epoch||!section.isConnected)return;
+        if(!sent&&!replies&&!section.open)return;
         list.insertAdjacentHTML("beforeend",result.items.map(replies?inboxHtml:sent?sentCommentHtml:c=>commentHtml(c,section.dataset.receivedFor)).join(""));
         loaded=true;cursor=result.nextCursor||"";
         status.textContent=list.childElementCount||cursor?"":replies?"还没有人回复你的留言。":sent?"还没有发出留言。":"暂无留言";
         more.textContent=replies?"查看更多回复":"查看更多留言";more.hidden=!cursor;
-        if(replies&&!section.closest("[hidden]")){
+        // Opening the profile alone doesn't read any post. Only acknowledge a
+        // page that was actually rendered while its conversation was open.
+        if(!sent&&(replies||section.open)&&!document.hidden&&!section.closest("[hidden]")){
           const ids=result.items.filter(c=>c.unread).map(c=>c.id);
           if(ids.length){
-            try{await personal({view:"readReplies",ids});if(current===epoch)onRead?.(ids.length);}
+            const memoryId=section.dataset.receivedFor;
+            try{
+              await personal(replies?{view:"readReplies",ids}:{view:"readReceived",memoryId,ids});
+              if(current===epoch)onRead?.(ids.length,memoryId);
+            }
             catch{status.textContent="已读状态暂未保存，重新打开后会重试。";}
           }
         }

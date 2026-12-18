@@ -18,6 +18,15 @@ function fail(code, message) { throw Object.assign(new Error(message), { code })
 // Both collections must be ADMINONLY. Never trust counts or identities from clients.
 // One transaction per memory serializes votes on that memory; split counters only
 // if measured contention at much higher traffic warrants the added complexity.
+
+// Match the 50 linked browsers supported by getMyContributions. Never take a UID from the client.
+async function likeOwners(uid, identity) {
+  if (!uid || identity?.isAnonymous !== false) return uid ? [uid] : [];
+  const result = await db.collection("memoryAccountLinks").where({ targetUid: uid }).limit(51).get();
+  if (!Array.isArray(result?.data) || result.data.length > 50) throw new Error("关联账号读取未完成");
+  return [...new Set([uid, ...result.data.map(r => r.sourceUid).filter(Boolean)])];
+}
+
 exports.main = async (event = {}) => {
   try {
     const identity = app.auth().getUserInfo();
@@ -27,6 +36,7 @@ exports.main = async (event = {}) => {
     if (typeof memoryId !== "string" || !/^[\w-]{1,128}$/.test(memoryId) || typeof liked !== "boolean") {
       fail("INVALID_INPUT", "点赞参数无效，请刷新后重试。");
     }
+    const owners = await likeOwners(uid, identity);
     let result;
     // Some supported SDK versions resolve runTransaction with void.
     await db.runTransaction(async transaction => {
@@ -34,23 +44,25 @@ exports.main = async (event = {}) => {
       if (memory?.status !== "approved" || memory.consentToPublish !== true || memory.rightsConfirmed !== true) {
         fail("NOT_PUBLIC", "这条记忆暂未公开，不能点赞。");
       }
-      const receipt = transaction.collection("memoryLikes").doc(receiptId(memoryId, uid));
+      const receipts = owners.map(owner => transaction.collection("memoryLikes").doc(receiptId(memoryId, owner)));
       const total = transaction.collection("memoryLikeTotals").doc(memoryId);
-      const previous = row(await receipt.get());
+      const active = [];
+      for (const ref of receipts) if (row(await ref.get())?.liked === true) active.push(ref);
       const savedTotal = row(await total.get());
       // Migrate legacy records lazily: their contribution.likeCount becomes
       // the initial total when no memoryLikeTotals row exists yet.
       const count = savedTotal ? savedTotal.count : (Number.isSafeInteger(memory?.likeCount) && memory.likeCount >= 0 ? memory.likeCount : 0);
-      if (!Number.isSafeInteger(count) || count < 0 || (previous?.liked === true && count === 0)) {
+      if (!Number.isSafeInteger(count) || count < 0 || active.length > count) {
         fail("COUNT_UNAVAILABLE", "赞数暂不可用，请稍后重试。");
       }
-      if ((previous?.liked === true) === liked) {
+      if ((active.length > 0) === liked) {
         result = { likeCount: count, likedByMe: liked };
         return;
       }
-      const next = count + (liked ? 1 : -1);
+      // Linking never changes totals. Only an explicit unlike clears earlier votes on the same post.
+      const next = count + (liked ? 1 : -active.length);
       if (!Number.isSafeInteger(next)) fail("COUNT_UNAVAILABLE", "赞数暂不可用，请稍后重试。");
-      checked(await receipt.set({ memoryId, liked, updatedAt: Date.now() }));
+      for (const receipt of liked ? [receipts[0]] : active) checked(await receipt.set({ memoryId, liked, updatedAt: Date.now() }));
       checked(await total.set({ count: next }));
       result = { likeCount: next, likedByMe: liked };
     });

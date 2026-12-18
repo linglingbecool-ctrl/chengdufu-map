@@ -125,24 +125,45 @@ function result(name,data,admin){
     await mine.locator('.comment-target:not([hidden])').waitFor();
     assert(await mine.locator('.memory-comments textarea').evaluate(el=>el===document.activeElement));
     await mine.getByRole('button',{name:'← 返回我的留言'}).click();
+    // A direct photo comment alerts its author before opening the inbox. Reading
+    // one post must leave both the other post and unrelated replies untouched.
+    await mine.evaluate(()=>{
+      const call=cloudApp.callFunction;
+      cloudApp.callFunction=async req=>{
+        if(req.data.view==='readReceived'){window.readPost=req.data;return {result:{ok:true}};}
+        const r=await call(req);
+        if(req.data.view==='receivedComments')r.result.items[0].unread=true;
+        return r;
+      };
+      Object.assign(myContributionData,{unreadReceived:{a:1,b:1},receivedCounts:{a:21,b:1},unreadReplies:1});
+      renderMyMemoryPanel();
+    });
+    assert.equal(await mine.locator('#myMemoryButton').getAttribute('data-unread'),'3');
+    await mine.locator('[data-my-filter="received"][data-unread="2"]').click();
+    assert.equal(await mine.evaluate(()=>window.readPost),undefined);
+    await mine.locator('[data-received-for="a"] summary[data-unread="1"]').click();
+    await mine.waitForFunction(()=>document.querySelector('#myMemoryButton').dataset.unread==='2');
+    assert.deepEqual(await mine.evaluate(()=>window.readPost),{view:'readReceived',memoryId:'a',ids:['first']});
+    assert.equal(await mine.locator('[data-received-for="b"] summary').getAttribute('data-unread'),'1');
+    assert.equal(await mine.locator('[data-my-filter="replies"]').getAttribute('data-unread'),'1');
     await mine.evaluate(()=>{myContributionData.receivedCounts=null;renderMyMemoryPanel();});
     await mine.locator('[data-retry-my-memory]').waitFor();
     await mine.evaluate(()=>{myContributionData.receivedCounts={a:0,b:0};renderMyMemoryPanel();});
     await mine.getByText('还没有收到留言。').waitFor();
-    // One native file selection per slot, three files total, replacement/removal before any upload.
+    // One native file selection per slot, five files total, replacement/removal before any upload.
     await mine.evaluate(()=>{closeMyMemoryPanel();return openContributionModal(allPoints[0]);});
     const imageInput=mine.locator('#contributionImages');
     assert.equal(await imageInput.getAttribute('multiple'),null);
-    for(const [slot,name] of [[2,'c.png'],[0,'a.png'],[1,'b.png'],[1,'replacement.png']]){
+    for(const [slot,name] of [[2,'c.png'],[0,'a.png'],[1,'b.png'],[1,'replacement.png'],[3,'d.png'],[4,'e.png']]){
       const chosen=mine.waitForEvent('filechooser');
       await mine.locator(`[data-photo-slot="${slot}"]`).click();
       const chooser=await chosen;assert.equal(chooser.isMultiple(),false);
       await chooser.setFiles({name,mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64')});
     }
-    assert.deepEqual(await mine.evaluate(()=>getSelectedImages().map(f=>f.name)),['a.png','replacement.png','c.png']);
-    await mine.getByText('已选满 3 张，可点击照片更换。').waitFor();
+    assert.deepEqual(await mine.evaluate(()=>getSelectedImages().map(f=>f.name)),['a.png','replacement.png','c.png','d.png','e.png']);
+    await mine.getByText('已选满 5 张，可点击照片更换。').waitFor();
     await mine.locator('[data-remove-photo="0"]').click();
-    assert.equal(await mine.evaluate(()=>getSelectedImages().length),2);
+    assert.equal(await mine.evaluate(()=>getSelectedImages().length),4);
     await mine.close();
     console.log('PASS: personal received-comments filter, per-post counts, pagination, empty/error states, desktop/mobile.');
     const entry=page.locator('[data-public-comments="p"]');

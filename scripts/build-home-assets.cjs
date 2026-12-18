@@ -5,8 +5,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const groups = {
-  'home.bundle.js': ['config.js', 'evidence-data.js', 'analytics.js', 'account.js', 'contribution-images.js', 'postcards.js', 'comments.js', 'script.js', 'ai-guide.js'],
-  'home.bundle.css': ['style.css', 'postcards.css', 'comments.css']
+  'home.bundle.js': ['config.js', 'evidence-data.js', 'analytics.js', 'account.js', 'contribution-images.js', 'postcards.js', 'comments.js', 'script.js', 'ai-guide.js', 'desk.js'],
+  'home.bundle.css': ['style.css', 'postcards.css', 'comments.css', 'desk.css']
 };
 const check = process.argv.includes('--check');
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');

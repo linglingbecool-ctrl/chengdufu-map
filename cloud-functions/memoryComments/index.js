@@ -104,7 +104,8 @@ exports.main=async(event={})=>{
         }
         const parent=row(await tx.collection("contributions").doc(event.memoryId).get());
         if(!isPublic(parent))fail("NOT_PUBLIC","这篇记忆暂未公开，不能评论。");
-        const reply={};
+        // Only new top-level comments notify the post owner. A reply has its own recipient.
+        const reply=body.replyToId?{}:{postRead:false};
         if(body.replyToId){
           const target=row(await tx.collection("memoryComments").doc(body.replyToId).get());
           if(target?.status!=="approved"||target.memoryId!==body.memoryId||!target.userId)

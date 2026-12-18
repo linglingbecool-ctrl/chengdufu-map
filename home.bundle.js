@@ -12,6 +12,7 @@ window.TUHUI_CONFIG = Object.freeze({
   region: "ap-shanghai",
   // Enable after an approved SMS sender replaces the retired CloudBase default.
   smsLoginAvailable: false,
+  emailLoginAvailable: true,
   agentId: "agt-tuhuimap-4g1zd8ch9d402fd1",
   publishableKey: "eyJhbGciOiJSUzI1NiIsImtpZCI6IjlkMWRjMzFlLWI0ZDAtNDQ4Yi1hNzZmLWIwY2M2M2Q4MTQ5OCJ9.eyJpc3MiOiJodHRwczovL2NoZW5nZHVmdS1tYXAtZDRnNDU5YXUwMjEzMjY4OWUuYXAtc2hhbmdoYWkudGNiLWFwaS50ZW5jZW50Y2xvdWRhcGkuY29tIiwic3ViIjoiYW5vbiIsImF1ZCI6ImNoZW5nZHVmdS1tYXAtZDRnNDU5YXUwMjEzMjY4OWUiLCJleHAiOjQwOTAwOTg1MDYsImlhdCI6MTc4NjQxNTMwNiwibm9uY2UiOiJGd2hqem9RM1M2eUJEdmZ1eXJ1cVRnIiwiYXRfaGFzaCI6IkZ3aGp6b1EzUzZ5QkR2ZnV5cnVxVGciLCJuYW1lIjoiQW5vbnltb3VzIiwic2NvcGUiOiJhbm9ueW1vdXMiLCJwcm9qZWN0X2lkIjoiY2hlbmdkdWZ1LW1hcC1kNGc0NTlhdTAyMTMyNjg5ZSIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJ1c2VyX3R5cGUiOiIiLCJjbGllbnRfdHlwZSI6ImNsaWVudF91c2VyIiwiaXNfc3lzdGVtX2FkbWluIjpmYWxzZX0.VeOVRse4BNSZ2QIPvvbtW8N0qQJZmHObqFC0mP-4FvlE0E4cv-JKVsrzCSVf0ktleqrdVE8LlCotJ3rTNqfSKPU68GKYKQkry1_cMgZjM-5IHyUvGoa9QK18gszlbblvj2TS2aP4vQ3co52WtyBvHTFLesnm1UUiM6m1A8mLGdv1bd_GAILDsRh9bmvrh-k5yJKWL6a48yrg6RWIxe8-rYtjqQmO1MoyVP9v3sdcbHSGCI12gpjh_cAVmFq8Ih2wxN2pyj7KqppLTgbJp1D0D23h3jeLrhINmmuPJCwT6JVPAC7HxKdNVj90HCIZADx4m2EQzW_Cb3bnQRxgWwMrtA"
 });
@@ -440,35 +441,37 @@ window.TUHUI_CONFIG = Object.freeze({
 
 ;
 /* Source: account.js */
-/* Phone OTP uses the installed CloudBase v3 SDK. No SMS code is stored. */
+/* Email OTP uses the installed CloudBase v3 SDK. No verification code is stored. */
 (() => {
   "use strict";
   const PROOF_KEY = "tuhui-memory-account-proof-v1";
   let user = null, dialog, returnFocus, verifier = null, sending = false, verifying = false, resendAt = 0;
   const app = () => window.tuhuiCloudApp;
-  const signedIn = () => Boolean(user?.phone);
-  const smsAvailable = () => window.TUHUI_CONFIG?.smsLoginAvailable !== false;
-  const smsPaused = "短信登录暂时停用";
+  const signedIn = () => Boolean(user?.email || user?.phone);
+  const emailAvailable = () => window.TUHUI_CONFIG?.emailLoginAvailable === true;
+  const emailPaused = "邮件登录暂时停用";
   const readProof = () => {
     try { return JSON.parse(localStorage.getItem(PROOF_KEY) || "null"); } catch { return null; }
   };
-  const mask = phone => String(phone || "").replace(/[^0-9]/g, "").slice(-11).replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2");
+  const maskPhone = phone => String(phone || "").replace(/[^0-9]/g, "").slice(-11).replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2");
+  const mask = email => String(email).replace(/^(.).*@.+$/, "$1***@***");
+  const accountLabel = () => user?.email ? mask(user.email).replace(/[^a-zA-Z0-9@.*_-]/g,"*") : maskPhone(user?.phone);
   function accountHint() {
-    if (!signedIn()) return smsAvailable() ? "可以直接投稿。需要在其他设备查看自己的投稿时，可在这里绑定手机号。" : "你仍可在当前浏览器投稿，在“我的记忆”查看自己的投稿。";
+    if (!signedIn()) return emailAvailable() ? "可以直接投稿。需要在其他设备查看自己的投稿时，可在这里绑定邮箱。" : "你仍可在当前浏览器投稿，在“我的记忆”查看自己的投稿。";
     if (readProof()) return "旧记忆尚待关联，请点击重试，无需重新投稿。";
-    return smsAvailable() ? "其他设备使用同一手机号登录，即可查看账号中的记忆。" : "可以继续查看账号中的记忆。退出后暂时无法通过短信重新登录。";
+    return emailAvailable() ? "其他设备使用同一邮箱登录，即可查看账号中的记忆。" : "可以继续查看账号中的记忆。退出后暂时无法通过邮件重新登录。";
   }
   const markup = (afterSubmission = false) => {
-    if (!smsAvailable() && !signedIn()) {
+    if (!emailAvailable() && !signedIn()) {
       if (afterSubmission) return '<div data-account-note hidden></div>';
       return '<div class="memory-account-note" data-account-note><p>请用投稿时的设备和浏览器查看。</p></div>';
     }
     return `<div class="memory-account-note" data-account-note>
-    <div><strong>${signedIn() ? `已登录 · ${mask(user.phone)}` : "让电脑和手机记住同一个你"}</strong>
+    <div><strong>${signedIn() ? `已登录 · ${accountLabel()}` : "让电脑和手机记住同一个你"}</strong>
     <p>${accountHint()}</p></div>
     <button type="button" class="btn ghost" data-account-open>${signedIn() ? "账号与旧记忆" : "绑定／登录"}</button></div>`;
   };
-  window.tuhuiAccount = { markup };
+  window.tuhuiAccount = { markup, signedIn };
   function refreshNotes() {
     document.querySelectorAll("[data-account-note]").forEach(el => { el.outerHTML = markup(Boolean(el.closest("#memorySubmissionSuccess"))); });
   }
@@ -477,6 +480,7 @@ window.TUHUI_CONFIG = Object.freeze({
     const result = await app().auth.getUser();
     if (result.error) throw result.error;
     user = result.data?.user || null;
+    window.dispatchEvent(new Event("tuhui:identity"));
     refreshNotes();
   }
   async function callLink(data) {
@@ -502,13 +506,13 @@ window.TUHUI_CONFIG = Object.freeze({
     dialog.className = "memory-account-dialog";
     dialog.setAttribute("aria-labelledby", "accountTitle");
     dialog.innerHTML = `<button type="button" class="memory-account-close" aria-label="关闭账号窗口" data-account-close>×</button>
-      <p class="detail-kicker">MY CITY MEMORY</p><h2 id="accountTitle">${smsAvailable() ? "用手机号找回你的记忆" : "账号与旧记忆"}</h2>
-      <p class="memory-account-intro" ${smsAvailable() ? "" : "hidden"}>请在原来投稿的电脑或手机浏览器中操作。验证后，这里的旧投稿会关联到账号；两端都投稿过，就在两端分别操作一次。无需再次投稿。</p>
+      <p class="detail-kicker">MY CITY MEMORY</p><h2 id="accountTitle">${emailAvailable() ? "邮箱验证码登录" : "账号与旧记忆"}</h2>
+      <p class="memory-account-intro" ${emailAvailable() ? "" : "hidden"}>请在原来投稿的电脑或手机浏览器中操作。验证后，这里的旧投稿会关联到账号；两端都投稿过，就在两端分别操作一次。无需再次投稿。</p>
       <form data-account-form>
-        <label>中国大陆手机号<input name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="11" pattern="1[3-9][0-9]{9}" required placeholder="请输入 11 位手机号"></label>
-        <button type="button" class="memory-account-change" data-account-change hidden>更换手机号</button>
-        <label>短信验证码<div class="memory-account-code"><input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="6 位验证码"><button type="button" class="btn ghost" data-account-send>获取验证码</button></div></label>
-        <p class="memory-account-fine">点击登录即将本浏览器的旧投稿关联到该手机号。重复投稿会完整保留，由馆员核实处理。手机号仅用于账号验证，不会公开展示。</p>
+        <label>邮箱地址<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="254" required placeholder="请输入邮箱地址"></label>
+        <button type="button" class="memory-account-change" data-account-change hidden>更换邮箱</button>
+        <label>邮箱验证码<div class="memory-account-code"><input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="6 位验证码"><button type="button" class="btn ghost" data-account-send>获取验证码</button></div></label>
+        <p class="memory-account-fine">点击登录即将本浏览器的旧投稿关联到该邮箱。重复投稿会完整保留，由馆员核实处理。邮箱不会公开展示。</p>
         <button class="btn primary" type="submit" data-account-submit disabled>登录并关联旧记忆</button>
       </form>
       <div data-account-manage hidden><p data-account-current></p><button type="button" class="btn primary" data-account-retry>重试关联旧记忆</button><button type="button" class="btn ghost" data-account-signout>退出当前账号</button></div>
@@ -525,12 +529,12 @@ window.TUHUI_CONFIG = Object.freeze({
     dialog.querySelector("[data-account-change]").onclick = () => {
       if (sending || verifying) return;
       verifier = null;
-      dialog.querySelector('[name="phone"]').readOnly = false;
-      dialog.querySelector('[name="phone"]').focus();
+      dialog.querySelector('[name="email"]').readOnly = false;
+      dialog.querySelector('[name="email"]').focus();
       dialog.querySelector('[name="code"]').value = "";
       dialog.querySelector("[data-account-submit]").disabled = true;
       dialog.querySelector("[data-account-change]").hidden = true;
-      status("请填写新的手机号，并重新获取验证码。");
+      status("请填写新的邮箱，并重新获取验证码。");
     };
     dialog.querySelector("[data-account-form]").onsubmit = verifyCode;
     dialog.querySelector("[data-account-retry]").onclick = retryLink;
@@ -544,11 +548,11 @@ window.TUHUI_CONFIG = Object.freeze({
   }
   function showMode() {
     const logged = signedIn();
-    dialog.querySelector("[data-account-form]").hidden = logged || !smsAvailable();
+    dialog.querySelector("[data-account-form]").hidden = logged || !emailAvailable();
     dialog.querySelector("[data-account-manage]").hidden = !logged;
-    dialog.querySelector("[data-account-current]").textContent = logged ? `当前账号：${mask(user.phone)}` : "";
+    dialog.querySelector("[data-account-current]").textContent = logged ? `当前账号：${accountLabel()}` : "";
     dialog.querySelector("[data-account-retry]").hidden = !readProof();
-    dialog.querySelector("[data-account-signout]").disabled = Boolean(readProof());
+    dialog.querySelector("[data-account-signout]").disabled = Boolean(readProof()) || Boolean(user?.phone && !user?.email && !window.TUHUI_CONFIG?.smsLoginAvailable);
   }
   async function open(trigger) {
     if (document.querySelector("#contributionSubmit")?.textContent.includes("正在提交")) return;
@@ -560,34 +564,34 @@ window.TUHUI_CONFIG = Object.freeze({
     try {
       if (!app()?.auth?.getUser) throw new Error("账号服务尚未连接，请稍后重试。");
       await refreshUser(); showMode();
-      status(signedIn() || !smsAvailable() ? accountHint() : "");
+      status(signedIn() || !emailAvailable() ? accountHint() : "");
     } catch { status("账号服务暂时无法连接，请稍后重试。"); }
   }
   function failure(error, stage) {
     const message = String(error?.message || "");
     if (["CURATOR_ACCOUNT", "NOT_ANONYMOUS", "PHONE_REQUIRED", "PHONE_MISMATCH", "PROOF_MISMATCH", "PROOF_EXPIRED", "PROOF_NOT_FOUND", "NOT_LOGIN"].includes(error?.code)) return message;
-    if (stage === "prepare") return "未能保存本浏览器的旧记忆关联凭据，尚未请求短信。请在原投稿浏览器中重试。";
+    if (stage === "prepare") return "未能保存本浏览器的旧记忆关联凭据，尚未请求邮件。请在原投稿浏览器中重试。";
     if (stage === "send") {
-      if (error?.category === "PROVIDER_NOT_ENABLED" || /sms sender does not config|短信.*(未配置|未开通|未启用)|login_type_disabled/i.test(message)) return "网站的短信登录服务尚未开通或配置完成，请联系馆员。关闭此窗口即可继续投稿。";
-      if (error?.category === "RATE_LIMITED" || /too.*(many|frequent)|rate.?limit|频繁/i.test(message)) return "短信发送过于频繁，请稍后再试。";
-      if (/quota|balance|欠费|额度|资源包/i.test(message)) return "网站短信额度不足，请联系馆员。关闭此窗口即可继续投稿。";
-      return "短信发送请求未能确认。请稍后重试，或关闭此窗口继续投稿。";
+      if (error?.category === "PROVIDER_NOT_ENABLED" || /email sender does not config|邮件.*(未配置|未开通|未启用)|login_type_disabled/i.test(message)) return "网站的邮件登录服务尚未开通或配置完成，请联系馆员。关闭此窗口即可继续投稿。";
+      if (error?.category === "RATE_LIMITED" || /too.*(many|frequent)|rate.?limit|频繁/i.test(message)) return "邮件发送过于频繁，请稍后再试。";
+      if (/quota|balance|欠费|额度|资源包/i.test(message)) return "网站邮件额度不足，请联系馆员。关闭此窗口即可继续投稿。";
+      return "邮件发送请求未能确认。请稍后重试，或关闭此窗口继续投稿。";
     }
     if (stage === "verify" && (["VERIFICATION_FAILED", "INVALID_CREDENTIALS"].includes(error?.category) || /invalid.*(code|token)|验证码|verification.*(invalid|expired)/i.test(message))) return "验证码不正确或已过期，请核对后重试。";
     return "暂未完成，请稍后重试。旧投稿仍保留，不需要再投稿。";
   }
   async function sendCode() {
-    if (!smsAvailable()) { status(smsPaused); return; }
+    if (!emailAvailable()) { status(emailPaused); return; }
     if (sending || verifying || Date.now() < resendAt) return;
-    const phoneInput = dialog.querySelector('[name="phone"]');
-    phoneInput.value = phoneInput.value.trim();
-    if (!phoneInput.reportValidity()) return;
-    const phone = phoneInput.value;
+    const emailInput = dialog.querySelector('[name="email"]');
+    emailInput.value = emailInput.value.trim();
+    if (!emailInput.reportValidity()) return;
+    const email = emailInput.value.trim().toLowerCase();
     let stage = "prepare";
     sending = true;
     dialog.querySelector("[data-account-send]").disabled = true;
     dialog.querySelector("[data-account-submit]").disabled = true;
-    phoneInput.readOnly = true;
+    emailInput.readOnly = true;
     status("正在保存旧记忆的关联凭据…");
     try {
       await refreshUser();
@@ -597,26 +601,26 @@ window.TUHUI_CONFIG = Object.freeze({
         proof = { token: [...crypto.getRandomValues(new Uint8Array(32))].map(n => n.toString(16).padStart(2, "0")).join(""), sourceUid: user?.id };
       }
       // Persist before any login can replace the anonymous session. If storage
-      // is unavailable, stop before sending an SMS or changing the identity.
+      // is unavailable, stop before sending an email or changing the identity.
       localStorage.setItem(PROOF_KEY, JSON.stringify(proof));
-      try { await callLink({ action: "prepare", token: proof.token, phone }); }
+      try { await callLink({ action: "prepare", token: proof.token, email }); }
       catch (error) {
         if (error.code !== "ALREADY_LINKED") throw error;
         localStorage.removeItem(PROOF_KEY);
       }
       stage = "send";
-      status("正在请求短信验证码…");
-      const result = await app().auth.signInWithOtp({ phone });
+      status("正在请求邮箱验证码…");
+      const result = await app().auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
       if (result.error) throw result.error;
       if (typeof result.data?.verifyOtp !== "function") throw new Error("验证码服务未返回验证入口。");
       verifier = result.data.verifyOtp;
       dialog.querySelector("[data-account-change]").hidden = false;
       resendAt = Date.now() + 60000;
-      status(`已为 ${mask(phone)} 请求短信。请查看手机短信和拦截记录，60 秒后可重发。`);
+      status(`已为 ${mask(email)} 请求邮件。请查看邮箱和垃圾邮件文件夹，60 秒后可重发。`);
       dialog.querySelector("[data-account-submit]").disabled = false;
       dialog.querySelector('[name="code"]').focus();
     } catch (error) {
-      phoneInput.readOnly = Boolean(verifier);
+      emailInput.readOnly = Boolean(verifier);
       dialog.querySelector("[data-account-submit]").disabled = !verifier;
       status(failure(error, stage));
     }
@@ -633,17 +637,18 @@ window.TUHUI_CONFIG = Object.freeze({
       if (result.error) throw result.error;
       verifier = null;
       await refreshUser();
+      if (!user?.email) throw new Error("登录状态尚未更新");
       await redeem();
-      status("登录成功，旧记忆已关联。另一台设备使用同一手机号登录即可查看。重复投稿仍然保留。");
+      status("登录成功，旧记忆已关联。另一台设备使用同一邮箱登录即可查看。重复投稿仍然保留。");
     } catch (error) { status(signedIn() ? "登录成功，旧记忆尚未关联完成。请点击“重试关联旧记忆”，无需再次投稿。" : failure(error, "verify")); }
-    finally { verifying = false; button.disabled = !verifier; showMode(); changed(); }
+    finally { verifying = false; button.disabled = !verifier; showMode(); if (signedIn()) changed(); }
   }
   async function retryLink() {
     if (verifying) return;
     verifying = true; status("正在关联旧记忆…");
     try { await refreshUser(); await redeem(); status("旧记忆已关联，可以在“我的记忆”查看。重复投稿全部保留。"); }
     catch (error) { status(failure(error)); }
-    finally { verifying = false; showMode(); changed(); }
+    finally { verifying = false; showMode(); if (signedIn()) changed(); }
   }
   async function signOut() {
     if (verifying || readProof()) return;
@@ -656,10 +661,10 @@ window.TUHUI_CONFIG = Object.freeze({
       if (anonymous.error) throw anonymous.error;
       await refreshUser(); verifier = null;
       dialog.querySelector("[data-account-form]").reset();
-      dialog.querySelector('[name="phone"]').readOnly = false;
+      dialog.querySelector('[name="email"]').readOnly = false;
       status("已退出。账号中的投稿仍然保留。");
     } catch { status("退出或重新连接暂未完成，请刷新页面重试。"); }
-    finally { verifying = false; showMode(); changed(); }
+    finally { verifying = false; showMode(); if (signedIn()) changed(); }
   }
   document.addEventListener("click", e => {
     const trigger = e.target.closest("[data-account-open]");
@@ -682,7 +687,7 @@ window.TUHUI_CONFIG = Object.freeze({
 /* Phone photos: local validation/conversion only; no new service or dependency. */
 (() => {
   "use strict";
-  const MAX_COUNT = 3, MAX_SOURCE_SIZE = 20 * 1024 * 1024, MAX_UPLOAD_SIZE = 5 * 1024 * 1024;
+  const MAX_COUNT = 5, MAX_SOURCE_SIZE = 20 * 1024 * 1024, MAX_UPLOAD_SIZE = 5 * 1024 * 1024;
   const types = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif" };
 
   function imageType(file) {
@@ -782,7 +787,7 @@ window.TUHUI_CONFIG = Object.freeze({
     }
   }
 
-  const api = { imageType, validate, detectType, prepare };
+  const api = { maxCount: MAX_COUNT, imageType, validate, detectType, prepare };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.tuhuiImages = api;
 })();
@@ -1333,14 +1338,21 @@ window.TUHUI_CONFIG = Object.freeze({
         const result=await personal({view:replies?"replies":sent?"sentComments":"receivedComments",memoryId:section.dataset.receivedFor,cursor});
         if(!Array.isArray(result.items))throw Error("留言暂时无法读取。");
         if(current!==epoch||!section.isConnected)return;
+        if(!sent&&!replies&&!section.open)return;
         list.insertAdjacentHTML("beforeend",result.items.map(replies?inboxHtml:sent?sentCommentHtml:c=>commentHtml(c,section.dataset.receivedFor)).join(""));
         loaded=true;cursor=result.nextCursor||"";
         status.textContent=list.childElementCount||cursor?"":replies?"还没有人回复你的留言。":sent?"还没有发出留言。":"暂无留言";
         more.textContent=replies?"查看更多回复":"查看更多留言";more.hidden=!cursor;
-        if(replies&&!section.closest("[hidden]")){
+        // Opening the profile alone doesn't read any post. Only acknowledge a
+        // page that was actually rendered while its conversation was open.
+        if(!sent&&(replies||section.open)&&!document.hidden&&!section.closest("[hidden]")){
           const ids=result.items.filter(c=>c.unread).map(c=>c.id);
           if(ids.length){
-            try{await personal({view:"readReplies",ids});if(current===epoch)onRead?.(ids.length);}
+            const memoryId=section.dataset.receivedFor;
+            try{
+              await personal(replies?{view:"readReplies",ids}:{view:"readReceived",memoryId,ids});
+              if(current===epoch)onRead?.(ids.length,memoryId);
+            }
             catch{status.textContent="已读状态暂未保存，重新打开后会重试。";}
           }
         }
@@ -1440,7 +1452,7 @@ window.TUHUI_CONFIG = Object.freeze({
 // 版本：2026-08-12-V3-零模型智能整理接入
 // ===============================================
 
-const APP_VERSION = "20261028-history-paragraphs";
+const APP_VERSION = "20261218-desk01";
 // Resolve display assets beside the loaded script, including the static mirror.
 const STATIC_ASSET_BASE = new URL("./", document.currentScript?.src || location.href).href;
 
@@ -1577,6 +1589,7 @@ let approvedMemoriesByPoint =
  */
 let myContributionData = null;
 let personalReadEpoch = 0;
+let notificationVersion = 0;
 
 let myContributionPointState =
   new Map();
@@ -3387,12 +3400,27 @@ function updateMyMemoryNav() {
 
   countElement.hidden =
     total <= 0;
-  const unread = myContributionData?.unreadReplies > 0;
-  for (const button of document.querySelectorAll('#myMemoryButton, [data-my-filter="replies"]')) {
-    button.classList.toggle("has-unread-replies", unread);
-    if (unread) button.setAttribute("aria-label", (button.id ? "我的记忆" : "回复我的") + "，有未读回复");
-    else button.removeAttribute("aria-label");
+  const byPost = myContributionData?.unreadReceived || {};
+  const received = Object.values(byPost).reduce((sum, n) => sum + n, 0);
+  const replies = myContributionData?.unreadReplies || 0;
+  function badge(button, count) {
+    if (!button) return;
+    button.classList.toggle("has-unread-replies", count > 0);
+    if (count > 0) {
+      button.dataset.unread = count > 99 ? "99+" : String(count);
+      const label = button.id === "myMemoryButton" ? "我的记忆" : button.textContent.trim();
+      button.setAttribute("aria-label", label + "，" + button.dataset.unread + " 条未读");
+    } else {
+      delete button.dataset.unread;
+      button.removeAttribute("aria-label");
+    }
   }
+  badge(document.querySelector("#myMemoryButton"), received + replies);
+  badge(document.querySelector('[data-desk="mine"]'), received + replies);
+  badge(document.querySelector('[data-my-filter="received"]'), received);
+  badge(document.querySelector('[data-my-filter="replies"]'), replies);
+  for (const section of document.querySelectorAll("[data-received-for]"))
+    badge(section.querySelector("summary"), byPost[section.dataset.receivedFor] || 0);
 }
 
 /**
@@ -3404,6 +3432,7 @@ function updateMyMemoryNav() {
 async function loadMyContributions() {
   const includeReceivedCounts = document.querySelector("#myMemoryPanel")?.hidden === false;
   const epoch = personalReadEpoch;
+  const version = ++notificationVersion;
   if (
     !cloudReady ||
     !cloudApp ||
@@ -3448,10 +3477,11 @@ async function loadMyContributions() {
       result.receivedCounts = myContributionData.receivedCounts;
     if (!includeReceivedCounts && myContributionData?.sentCount !== undefined)
       result.sentCount = myContributionData.sentCount;
-    if (!includeReceivedCounts && myContributionData?.replyCount !== undefined) {
+    if (!includeReceivedCounts && myContributionData?.replyCount !== undefined)
       result.replyCount = myContributionData.replyCount;
-      result.unreadReplies = myContributionData.unreadReplies;
-    }
+    for (const key of ["unreadReplies", "unreadReceived"])
+      if ((result[key] === undefined || version !== notificationVersion) && myContributionData)
+        result[key] = myContributionData[key];
     myContributionData =
       result;
 
@@ -4114,6 +4144,10 @@ function renderMyMemoryPanel() {
   const receivedTotal = received ? Object.values(received).reduce((sum, n) => sum + n, 0) : null;
   const filteredItems = (myMemoryFilter === "liked" ? likedItems : items).filter(item => myMemoryFilter === "all" || myMemoryFilter === "liked" || (myMemoryFilter === "received" ? received?.[item.id] > 0 : myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
   const sent = myMemoryFilter === "sent";
+  if (myMemoryFilter === "received") {
+    const unread = myContributionData.unreadReceived || {};
+    filteredItems.sort((a, b) => Number(!!unread[b.id]) - Number(!!unread[a.id]));
+  }
   const replies = myMemoryFilter === "replies";
   const footprintsHtml = sent || replies
     ? `<div ${replies ? "data-my-replies" : "data-sent-comments"}><div data-personal-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></div>`
@@ -4250,7 +4284,7 @@ function renderMyMemoryPanel() {
     </section>
 
     <div class="my-memory-stats" role="group" aria-label="筛选我的记忆">
-      ${[["all", "留下记忆", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["replies", "回复我的", myContributionData.replyCount ?? "—"], ["sent", "我发出的留言", myContributionData.sentCount ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
+      ${[["all", "我的投稿", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["replies", "回复我的", myContributionData.replyCount ?? "—"], ["sent", "我发出的留言", myContributionData.sentCount ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
     </div>
     <section
       class="my-memory-section" ${sent || replies || myMemoryFilter === "received" ? "hidden" : ""}
@@ -4323,9 +4357,15 @@ function renderMyMemoryPanel() {
   if (retry) retry.onclick = openMyMemoryPanel;
   updateMyMemoryNav();
   contentElement.querySelectorAll("[data-received-for], [data-sent-comments], [data-my-replies]").forEach(section => {
-    window.tuhuiComments.mountPersonal(section, cloudApp, count => {
+    window.tuhuiComments.mountPersonal(section, cloudApp, (count, postId) => {
       if (!myContributionData) return;
-      myContributionData.unreadReplies = Math.max(0, (myContributionData.unreadReplies || 0) - count);
+      notificationVersion++;
+      if (postId) {
+        const unread = myContributionData.unreadReceived;
+        if (unread) unread[postId] = Math.max(0, (unread[postId] || 0) - count);
+      } else {
+        myContributionData.unreadReplies = Math.max(0, (myContributionData.unreadReplies || 0) - count);
+      }
       updateMyMemoryNav();
     });
   });
@@ -4417,6 +4457,7 @@ async function openMyMemoryPanel() {
   await Promise.all([loadMyContributions(), loadApprovedMemories()]);
   await loadPublicMemoryImages();
 
+  if (Object.values(myContributionData?.unreadReceived || {}).some(n => n > 0)) myMemoryFilter = "received";
   renderMyMemoryPanel();
 }
 
@@ -4441,16 +4482,18 @@ function closeMyMemoryPanel() {
 }
 
 function bindMyMemoryButtons() {
-  // On returning to the tab check for replies without reloading photos or posts.
+  // Refresh direct comments and replies on return, without downloading photos or comment bodies.
   document.addEventListener("visibilitychange", async () => {
     const data = myContributionData;
     if (document.hidden || !data || !cloudReady || document.querySelector("#myMemoryPanel")?.hidden === false) return;
+    const version = ++notificationVersion;
     try {
       const result = normalizeFunctionResult(await cloudApp.callFunction({
         name: "getMyContributions", data: {view: "unreadReplies"}, parse: true
       }));
-      if (result?.ok && data === myContributionData && Number.isInteger(result.unreadReplies)) {
-        data.unreadReplies = result.unreadReplies;
+      if (result?.ok && version === notificationVersion && data === myContributionData) {
+        if (Number.isInteger(result.unreadReplies)) data.unreadReplies = result.unreadReplies;
+        if (result.unreadReceived) data.unreadReceived = result.unreadReceived;
         updateMyMemoryNav();
       }
     } catch { /* Opening My Memories also refreshes the inbox. */ }
@@ -4836,7 +4879,7 @@ function ensurePublicMemoryPanel() {
       return;
     }
     if (event.target.closest("[data-public-back]")) {
-      if (publicArchiveReturnFocus?.hasAttribute("data-sent-post")) closePublicMemoryPanel();
+      if (publicArchiveReturnFocus?.hasAttribute("data-sent-post") || publicArchiveReturnFocus?.closest("#desk")) closePublicMemoryPanel();
       else renderPublicFeed(publicArchiveSelectedPlace, true);
       return;
     }
@@ -5066,7 +5109,7 @@ async function openPublicMemoryPanel(point, trigger, postId = "") {
   if (token !== publicArchiveViewToken || panel.hidden) return;
   publicArchivePlaces = collectPublicMemoryPlaces();
   const back = panel.querySelector("[data-public-back]");
-  back.textContent = postId ? "← 返回我的留言" : "← 返回帖子";
+  back.textContent = trigger?.closest("#desk") ? "← 返回公众记忆" : postId ? "← 返回我的留言" : "← 返回帖子";
   if (postId) {
     if (loaded && findPublicMemory(postId)) showPublicMemoryPost(postId, trigger?.dataset.focusComment);
     else {
@@ -5110,6 +5153,7 @@ function closePublicMemoryPanel() {
     personal.hidden = false;
     document.body.classList.add("modal-open");
   }
+  window.tuhuiDesk?.syncLikes();
   publicArchiveReturnFocus?.focus();
 
   publicArchiveReturnFocus =
@@ -7900,10 +7944,10 @@ function ensureContributionModal() {
         <p class="memory-step-progress" id="contributionStepProgress" aria-live="polite"></p>
         <section class="memory-wizard-step" data-memory-step="0" hidden><h3 tabindex="-1">写记忆、选地点和照片</h3>
           <label class="contribution-field"><span>记忆发生的地点</span><select id="contributionPlace" required></select></label>
-          <fieldset class="contribution-photo-field"><legend>添加照片（最多 3 张）</legend>
+          <fieldset class="contribution-photo-field"><legend>添加照片（最多 5 张）</legend>
             <input id="contributionImages" type="file" accept="image/*,.heic,.heif" hidden>
             <div class="contribution-preview" id="contributionPreview">
-              ${[0,1,2].map(i=>`<figure><button type="button" class="photo-slot" data-photo-slot="${i}" aria-describedby="contributionImageHelp"><span>＋ 照片 ${i+1}</span></button><button type="button" class="photo-remove" data-remove-photo="${i}" aria-label="删除第 ${i+1} 张照片" hidden>×</button></figure>`).join("")}
+              ${[0,1,2,3,4].map(i=>`<figure><button type="button" class="photo-slot" data-photo-slot="${i}" aria-describedby="contributionImageHelp"><span>＋ 照片 ${i+1}</span></button><button type="button" class="photo-remove" data-remove-photo="${i}" aria-label="删除第 ${i+1} 张照片" hidden>×</button></figure>`).join("")}
             </div>
             <small id="contributionImageHelp">每格选一张，每张最多 20 MB。</small>
             <p id="contributionImageStatus" class="contribution-status" role="status"></p>
@@ -8136,6 +8180,7 @@ function ensureContributionModal() {
         if (
           event.key === "Escape" &&
           myMemoryPanel &&
+          !document.querySelector('#desk[data-current="mine"]') &&
           !myMemoryPanel.hidden
         ) {
           closeMyMemoryPanel();
@@ -8144,7 +8189,7 @@ function ensureContributionModal() {
     );
 }
 
-async function openContributionModal(point) {
+async function openContributionModal(point, editor = null) {
   ensureContributionModal();
   const token = ++contributionOpenToken;
   contributionReturnFocus = document.activeElement;
@@ -8163,6 +8208,10 @@ async function openContributionModal(point) {
   modal.querySelector("#contributionPlace").innerHTML = pointSelectOptions();
   let saved;
   try { saved=JSON.parse(localStorage.getItem(contributionDraftKey)||"null"); } catch {}
+  if (editor) {
+    saved = editor.fields;
+    selectedContributionFiles = editor.files.slice();
+  }
   if (saved && typeof saved === "object") {
     // One draft per browser identity. Reopening from another map point never silently moves it.
     activeContributionPoint = allPoints.find(p=>p.id===saved.pointId) || activeContributionPoint;
@@ -8178,13 +8227,21 @@ async function openContributionModal(point) {
   renderSelectedMemoryImages(); syncWritingStyleSelection(modal);
   if(currentRewriteDraft) { renderRewriteState(modal,"success"); setRewriteChoice(modal,currentRewriteAccepted); }
   if(!contributionDraftKey) modal.querySelector("#contributionDraftStatus").textContent="账号服务暂未连接，目前无法暂存；关闭前请复制文字。";
-  modal.hidden=false; document.body.classList.add("modal-open"); showMemoryStep(0);
+  modal.hidden=false; document.body.classList.add("modal-open");
+  if (editor) {
+    modal.querySelector("#consentToPublish").checked = editor.allow;
+    modal.querySelector("#rightsConfirmed").checked = editor.rights;
+    modal.querySelector("#contributionDraftStatus").textContent = "";
+  }
+  showMemoryStep(editor ? 1 : 0);
 }
 
 function closeContributionModal() {
   if (document.querySelector("#contributionSubmit")?.disabled) return;
   const modal=document.querySelector("#contributionModal"); if(!modal) return;
-  saveContributionDraft(); contributionOpenToken++;
+  saveContributionDraft();
+  if(!modal.hidden) window.tuhuiDesk?.returnToEditor(modal);
+  contributionOpenToken++;
   modal.hidden=true; activeContributionPoint=null; contributionDraftKey="";
   document.body.classList.remove("modal-open"); resetWritingWorkshop(modal); clearPreviewUrls();
   contributionReturnFocus?.focus({preventScroll:true});
@@ -8253,6 +8310,11 @@ function showMemoryStep(step) {
     const content=currentRewriteAccepted ? currentRewriteDraft : modal.querySelector("#contributionContent").value;
     modal.querySelector("#memoryFinalPreview").innerHTML=`<strong>${escapeHtml(pointPickerName(activeContributionPoint || {}))}</strong>${!getSelectedImages().length ? renderPostCover({originalContent:content},activeContributionPoint || {}) : ""}<p>${escapeHtml(content || "本次以照片记录记忆。")}</p>${getSelectedImages().length ? `<small>${getSelectedImages().length} 张照片</small>` : ""}`;
   }
+  if (contributionStep === 1 && getSelectedImages().length) {
+    const strip = document.createElement("div"); strip.className = "confirm-strip";
+    for(const image of modal.querySelectorAll("#contributionPreview img")) strip.append(image.cloneNode());
+    modal.querySelector("#memoryFinalPreview").prepend(strip);
+  }
   const heading = modal.querySelector(`[data-memory-step="${contributionStep}"] h3`);
   heading.focus({preventScroll:true});
   if (contributionStep === 1) heading.scrollIntoView({block:"start", behavior:"instant"});
@@ -8317,7 +8379,7 @@ function renderSelectedMemoryImages() {
     } else picker.textContent=`＋ 照片 ${slot+1}`;
   });
   const count=getSelectedImages().length;
-  setContributionImageStatus(count===3?"已选满 3 张，可点击照片更换。":`已选 ${count}/3 张`);
+  setContributionImageStatus(count===5?"已选满 5 张，可点击照片更换。":`已选 ${count}/5 张`);
   syncMemoryCover();
 }
 function handleImageSelection() {
@@ -8325,8 +8387,8 @@ function handleImageSelection() {
   if(!added.length)return;
   input.value="";
   const slot=Number(input.dataset.slot);
-  if(!Number.isInteger(slot)||slot<0||slot>=3||added.length!==1){
-    setContributionImageStatus("每格只能选择一张，每次投稿最多 3 张。",true);return;
+  if(!Number.isInteger(slot)||slot<0||slot>=5||added.length!==1){
+    setContributionImageStatus("每格只能选择一张，每次投稿最多 5 张。",true);return;
   }
   const file=added[0], next=selectedContributionFiles.slice();
   if(next.some((old,i)=>old && i!==slot && old.name===file.name && old.size===file.size && old.lastModified===file.lastModified)){
@@ -8909,8 +8971,8 @@ async function handleContributionSubmit(
     const modal=document.querySelector("#contributionModal");
     modal.querySelector("#contributionForm").hidden=true;
     const success=modal.querySelector("#memorySubmissionSuccess");success.hidden=false;
-    success.innerHTML=`<h3 tabindex="-1">投稿已保存，可在『我的记忆』查看。</h3><p>审核通过后将公开。</p>${window.tuhuiAccount?.markup(true) || ""}<button type="button" class="btn primary" data-memory-postcard>生成专属照片</button><button type="button" class="btn ghost" data-memory-finish>返回地图</button>`;
-    success.querySelector("[data-memory-finish]").onclick=()=>{closeContributionModal();focusPersonalLitPoint(submittedPoint);showPersonalLightCelebration(submittedPoint,processingStarted);};
+    success.innerHTML=`<h3 tabindex="-1">投稿已保存，可在『我的记忆』查看。</h3><p>审核通过后将公开。</p>${window.tuhuiAccount?.markup(true) || ""}<button type="button" class="btn primary" data-memory-postcard>生成专属照片</button><button type="button" class="btn ghost" data-memory-finish>完成</button>`;
+    success.querySelector("[data-memory-finish]").onclick=()=>{closeContributionModal();if(window.tuhuiDesk) window.tuhuiDesk.open("mine");else {focusPersonalLitPoint(submittedPoint);showPersonalLightCelebration(submittedPoint,processingStarted);}};
     // Local files let the newly saved contribution export even if temporary cloud URLs are not ready.
     const postcardItem = myContributionData?.items?.find(item => (item.id || item._id) === submissionId) || {
       id: submissionId, pointId: submittedPoint.id, pointName: submittedPoint.nameModern, approximateTime,
@@ -9108,6 +9170,7 @@ async function init() {
     /*
      * 再连接 CloudBase。
      */
+    mountTuhuiDesk();
     await initCloudBase();
 
     /*
@@ -9142,6 +9205,7 @@ async function init() {
   }
 
   catch (error) {
+    document.body.classList.remove("desk-loading");
     for (const entry of [heroContribute, document.getElementById("mobileMemoryButton")]) {
       if (entry?.disabled) {
         entry.textContent = "重新加载投稿地点";
@@ -10513,3 +10577,534 @@ window.addEventListener("tuhui:account-changed", async () => {
     initAiGuide();
   }
 })();
+
+;
+/* Source: desk.js */
+// 1218 交互版。共用正式站的投稿、审核、留言、点赞和徽章服务。
+function mountTuhuiDesk() {
+ const places=allPoints, byId=new Map(places.map(p=>[p.id,p]));
+ const label=p=>p.nameModern.split('（')[0];
+ const esc=escapeHtml, simple=true, photoLimit=window.tuhuiImages.maxCount;
+ const $=s=>document.querySelector(s);
+const icons = {
+ map:'M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21Z M9 3v15.5M15 5.5V21',
+ ask:'M8.5 19H5l-3 2 1.1-5.1A9 9 0 0 1 2 11C2 6 6 3 12 3s10 3 10 8-4.5 8-10 8H8.5ZM9.6 8a2.5 2.5 0 0 1 4.8.9c0 2-2.4 2-2.4 3.5M12 15h.01',
+ pen:'M15 5.5l3.5 3.6M4 20l4.8-1.2 12-12a2.6 2.6 0 0 0-3.6-3.6l-12 12L4 20ZM13 20h8',
+ path:'M8 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM16 6a2.5 2.5 0 1 1 5 0 2.5 2.5 0 1 1-5 0ZM8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h9',
+ user:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM15 9.5a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM6.5 19c1-5.3 10-5.3 11 0',
+ gallery:'M6 4h15v14H6zM3 7v14h15M6 15l4-4 3 3 3-3 5 5M16 8h.1',
+ menu:'M3 5h18M3 12h18M3 19h18',
+ eye:'M2 12C7 2 17 2 22 12 17 22 7 22 2 12ZM15.1 12a3.1 3.1 0 1 1-6.2 0 3.1 3.1 0 1 1 6.2 0Z',
+ search:'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 5 5',
+ list:'M8 6h13M8 12h13M8 18h13M3 6h.2M3 12h.2M3 18h.2',
+ plus:'M5 12h14M12 5v14',minus:'M5 12h14',x:'M5 5l14 14M19 5 5 19',
+ fit:'M9 4H4v5M15 4h5v5m0 6v5h-5M9 20H4v-5',
+ info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v5m0-9v.4',
+ left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',arrow:'M3 12h18m-7-7 7 7-7 7',
+ book:'M12 6v15C9 18 6 18 2 18V4c4-.5 7 0 10 2Zm0 0c3-2 6-2.5 10-2v14c-4 0-7 0-10 3',
+ expand:'M14 3h7v7M21 3l-8 8M10 21H3v-7m0 7 8-8'
+};
+const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
+ const kinds={
+  photo:['晒照片','照片里有谁？那天发生了什么？','写一句照片说明'],
+  story:['写故事','那年，你和谁来过这里？还记得什么？','我的故事'],
+  place:['地名线索','你听过这里的哪些老地名？在哪里见过这个叫法？','地名线索'],
+  oral:['口述记忆','谁讲过这里的往事？用文字记下那段话。','口述记忆']
+ };
+ const outline=(path)=>`<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true"><path d="${path}"/></svg>`;
+ const heart=outline('M12 21 3.9 13C-2.3 6.1 6.8-1 12 6.4 17.2-1 26.3 6.1 20.1 13Z');
+ const chat=outline('M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2ZM8 9h8M8 13h5');
+ const placeIcon=outline('M12 22s8-8 8-13a8 8 0 1 0-16 0c0 5 8 13 8 13Zm3-13a3 3 0 1 1-6 0 3 3 0 1 1 6 0');
+
+ const tabs=[['write','个人投稿'],['public','公众记忆'],['ask','问图'],['mine','我的']];
+ const desk=document.createElement('div');
+ desk.id='desk';
+   const art=key=>`<svg aria-hidden="true" viewBox="0 0 72 68"><use href="#object-${key}"/></svg>`;
+   const focusTop=`<div class="desk-line"><div class="wordmark"><img src="seal.svg" alt="">舆上·成都</div>
+     <button data-lookup aria-label="搜索点位" title="搜索古今地名">${svg('search')}</button>
+     <div class="access-modes" role="group" aria-label="使用模式">
+      <button data-guest aria-pressed="true" title="当前为游客模式">游客</button>
+      <button data-account-open data-account aria-pressed="false" title="使用邮箱验证码登录">登录</button>
+     </div>
+     <button data-more aria-label="更多服务" title="投稿指南、行走路线、项目档案">${outline('M5 12h.25M12 12h.25M19 12h.25')}</button></div>`;
+   desk.innerHTML=`<div class="sky">
+    ${focusTop}
+    <form hidden id="deskSearch" role="search">${svg('search')}<input type="search" aria-label="查找点位，支持古今地名" enterkeyhint="search" autocomplete="off" placeholder="搜点位，试试九眼桥、文殊院"><button type="submit">搜索</button><button type="button" data-cancel-find aria-label="关闭搜索">×</button></form>
+    <div class="desk-tabs" role="navigation" aria-label="栏目">${tabs.map(([key,name,obj])=>`<button data-desk="${key}">${obj?`<span>${art(obj)}</span>`:''}<b>${name}</b></button>`).join('')}</div>
+    </div>
+    <div class="desk-grid">
+     <div id="stops" role="group" aria-label="点位列表">${simple?`<button data-pick-map aria-haspopup="dialog" aria-controls="join">${art('map-pin')}地图选点</button>`:''}${places.map(p=>`<button data-point-key="${p.id}" title="${esc(p.nameModern)}">${esc(label(p))}</button>`).join('')}
+      <div id="noPoint" hidden>未找到<br>相关点位<button data-reset-search>清空搜索</button></div></div>
+     <div id="rightPane" role="region" tabindex="0"></div>
+    </div>`;
+   document.body.append(desk);
+
+ const join=document.createElement('dialog');
+ join.id='join';
+ join.setAttribute('aria-labelledby','joinTitle');
+ join.innerHTML=`<div class="join-top"><h2 id="joinTitle"></h2><button aria-label="关闭">×</button></div><div id="joinBody"></div><div id="joinFoot"></div>`;
+ document.body.append(join);
+ const panel=$('#joinBody'),foot=$('#joinFoot');
+ const close=()=>join.close();
+ join.querySelector('.join-top button').onclick=close;
+ join.onkeydown=e=>e.stopPropagation();
+ function openPage(title,html,buttons=''){
+   $('#joinTitle').textContent=title;
+   panel.innerHTML=html;foot.innerHTML=buttons;
+   if(!join.open)join.showModal();
+   panel.scrollTop=0;
+ }
+ const stops=$('#stops'),pane=$('#rightPane'),search=$('#deskSearch input');
+ const rows=[...stops.querySelectorAll('[data-point-key]')];
+ const ask=document.createElement('section');
+ ask.id='deskAsk';ask.hidden=true;
+ ask.innerHTML=`<div class="ask-head"><h2>馆藏问答</h2></div>`;
+ const reading=$('.ai-reading-desk');
+ ask.append(reading);desk.querySelector('.desk-grid').append(ask);
+ ask.querySelector('.ask-head').append($('#aiClearConversation'));
+ const chats=$('#aiMessages');
+ const startChat=()=>{
+   const cover=new URL('media/optimized/chengdu-map-960.webp',STATIC_ASSET_BASE);
+   chats.innerHTML=`<button class="ask-map" data-map-cover><img src="${cover}" alt="成都府图"><span>成都府图</span></button>
+   <h3>想了解成都的哪段往事？</h3>
+   ${['九眼桥在古图中叫什么？','九眼桥的名字是怎么来的？','红牌楼因何得名？'].map(q=>`<button class="ask-prompt">${q}${svg('arrow')}</button>`).join('')}`;
+ };
+ startChat();
+ $('#aiClearConversation').addEventListener('click',()=>queueMicrotask(startChat));
+ const drafts=new Map();
+ let point=places[0],tab='write',allPublic=true,busy=false,draft,editing=null,albumMode='photos',sequence=0;
+ const remember=()=>drafts.set(draft.place.id,draft);
+ const kindValue=kind=>({place:'place_name',oral:'oral_history'})[kind]||'general';
+ const placeTitle=()=>esc(label(point));
+ function compose(){
+   draft=drafts.get(point.id)||{place:point,kind:'photo',text:'',files:[],photos:[],styleId:'original',writingIntent:'',rewrite:null,allow:false,rights:false};
+   photoForm();
+ }
+ const photoControl=`<div id="slots"></div><input type="file" id="choosePhoto" multiple hidden accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif">
+    <div id="photoError" role="status"></div>`;
+ function bindEditor(){
+   const field=$('#memoryText');
+   field.oninput=()=>{
+     field.setCustomValidity('');remember();
+     if(field.value!==draft.text){
+       draft.text=field.value;
+       draft.rewrite=null;
+       if(simple)syncStyle();
+     }
+     checkEditor();
+   };
+   paintSlots();
+   checkEditor();
+ }
+ function checkEditor(){
+   $('#counter').textContent=`${draft.text.length} / 1200`;
+   const next=$('.preview-here');
+   next.disabled=busy;
+   next.firstChild.textContent=busy?'读取照片中':!draft.text.trim()&&draft.photos.some(Boolean)?'写几句后预览':'预览投稿';
+ }
+ function paintSlots(){
+   const tray=$('#slots');
+   const items=draft.photos.map((url,i)=>`<div>
+    <button data-slot="${i}" aria-label="${url?'更换':'添加'}第${i+1}张照片">${url?`<img alt="第${i+1}张照片" src="${url}">`:svg('plus')}</button>
+    ${url?`<button data-erase="${i}" aria-label="移除第${i+1}张照片">${svg('x')}</button>`:''}</div>`).join('');
+   const count=draft.photos.length;
+   tray.classList.toggle('empty',!count);
+   tray.innerHTML=items+(count===photoLimit?'':`<div><button data-slot="${count}" class="add-batch" aria-label="添加照片，最多还可选${photoLimit-count}张">${count?svg('plus'):`<svg class="batch-art" aria-hidden="true" viewBox="0 0 72 68"><use href="#object-photo"/></svg><span><b>添加照片</b><span>一次最多选 ${photoLimit} 张</span></span>`}</button></div>`);
+   $('#selectedPhotos').hidden=!count;
+   $('#selectedPhotos span').textContent=`${count} / ${photoLimit}`;
+
+ }
+ function setPhoto(i,file){
+   if(draft.photos[i])URL.revokeObjectURL(draft.photos[i]);
+   if(file){draft.files[i]=file;draft.photos[i]=URL.createObjectURL(file)}
+   else {draft.files.splice(i,1);draft.photos.splice(i,1)}
+   $('#photoError').textContent='';remember();paintSlots();checkEditor();
+ }
+ function loadPhoto(i){
+   const field=$('#choosePhoto'),feedback=$('#photoError'),target=draft;
+   const adding=simple&&!target.photos[i];
+   field.multiple=adding;
+   field.value='';
+   field.onchange=async()=>{
+     const files=Array.from(field.files);
+     if(!files.length||busy||target!==draft||!field.isConnected)return;
+     field.value='';
+     const capacity=adding?photoLimit-target.photos.length:1;
+     if(files.length>capacity){
+       feedback.textContent=adding?`每篇最多 ${photoLimit} 张，还能选 ${capacity} 张。请重新选择。`:'更换照片时请选择一张。';
+       return;
+     }
+     busy=true;
+     const editor=desk;
+     editor.inert=true;
+     checkEditor();
+
+     try {
+       const batch=[];
+       window.tuhuiImages.validate(files);
+       // 逐张解码，全部通过才加入草稿，防止一次选多张时漏图或覆盖旧图。
+       for(const file of files){
+         feedback.textContent=`正在读取照片 ${batch.length+1} / ${files.length}`;
+         batch.push(await window.tuhuiImages.prepare(file));
+       }
+       if(adding){
+         for(const image of batch){target.files.push(image);target.photos.push(URL.createObjectURL(image));}
+         feedback.textContent='';
+         remember();paintSlots();
+       }else setPhoto(i,batch[0]);
+     }catch(err){feedback.textContent=err.message}
+     finally{
+       editor.inert=false;busy=false;
+
+       checkEditor();
+       editor.querySelector('[data-slot="'+i+'"]')?.focus({preventScroll:true});
+     }
+   };
+   field.click();
+ }
+ function approvalFields(prefix=''){
+   return `<div class="approvals">
+     <div><b>投稿授权</b><button type="button" data-both aria-controls="${prefix}allow ${prefix}rights"></button></div>
+     <label><input id="${prefix}allow" type="checkbox" data-accept="allow">同意公开展示本次投稿</label>
+     <div class="licence"><label><input id="${prefix}rights" aria-label="同意版权与使用授权声明" type="checkbox" data-accept="rights">同意</label><button type="button" data-terms>《版权与使用授权声明》</button></div>
+   </div>`;
+ }
+ function syncApprovals(){
+   for(const box of document.querySelectorAll('.approvals')){
+     box.querySelectorAll('[data-accept]').forEach(check=>check.checked=draft[check.dataset.accept]);
+     const both=draft.allow&&draft.rights;
+     const btn=box.querySelector('[data-both]');
+     btn.textContent=both?'取消全选':'一键勾选';
+     btn.setAttribute('aria-pressed',String(both));
+   }
+   const finishButton=$('#joinFoot [data-go=finish]');
+   if(finishButton)finishButton.disabled=!(draft.allow&&draft.rights);
+ }
+ function wireApprovals(container){
+   const box=container.querySelector('.approvals');
+   box.querySelector('[data-both]').onclick=()=>{
+     draft.allow=draft.rights=!(draft.allow&&draft.rights);
+     syncApprovals();
+   };
+   box.onchange=e=>{draft[e.target.dataset.accept]=e.target.checked;syncApprovals()};
+
+   box.querySelector('[data-terms]').onclick=()=>window.open('./copyright-20260908.html','_blank','noopener');
+   syncApprovals();
+ }
+ const exampleText=p=>`1998 年夏天，我和奶奶在${label(p)}合影。她的蒲扇我还留着。真想再挨着奶奶坐一会儿。`;
+ const postText=d=>d.rewrite||d.text.trim();
+ function syncStyle(){
+   const name=getWritingStyle(draft.styleId).name;
+   const status=draft.rewrite?'已采用 · ':draft.rewrite===''&&draft.styleId!=='original'?'用原文 · ':'';
+   $('[data-style-picker] span').textContent=status+name;
+ }
+ // 选项先在弹层试用。关闭时不改草稿，只有明确采用的整理稿才会进入预览。
+ function stylePicker(thenPreview=false){
+   let styleId=draft.styleId,result='';
+   const original=draft.text.trim(),ready=original.length>=10;
+   openPage('文风偏好',`<section class="style-picker">
+     <div id="deskwritingStyleGrid" role="group" aria-label="选择文风">
+       ${WRITING_STYLES.map(s=>`<button type="button" data-writing-style="${s.id}">${esc(s.name)}</button>`).join('')}
+     </div>
+     <p id="styleNote"></p>
+     <details class="style-intent" ${draft.writingIntent?'open':''}><summary>补充表达方向（选填）</summary>
+      <textarea id="deskcontributionWritingIntent" aria-label="补充表达方向" maxlength="300" placeholder="比如，语气克制一点，尽量简短">${esc(draft.writingIntent)}</textarea>
+     </details>
+     ${ready?`<article><h3>原文</h3><p id="deskmemoryRewriteOriginal">${esc(original)}</p></article>`:''}
+     <article class="sample-writing"><h3 id="draftLabel"></h3><p id="deskmemoryRewriteDraft" aria-live="polite"></p></article>
+     ${ready?'':'<p class="style-help">写满 10 个字后，可对照原文和整理稿。</p>'}
+    </section>`,ready?`<div class="style-choice"><button id="deskkeepOriginalMemory">保留原文</button><button class="next" id="deskuseRewriteDraft">采用整理稿</button></div>`:'<button class="next" id="saveStyle">保存偏好</button>',close);
+   const intent=$('#deskcontributionWritingIntent');
+   function refresh(){
+     const style=getWritingStyle(styleId);
+     for(const btn of panel.querySelectorAll('[data-writing-style]'))btn.setAttribute('aria-pressed',btn.dataset.writingStyle===style.id);
+     $('#styleNote').textContent=style.tagline;
+     $('#draftLabel').textContent=style.name+(ready?' · 整理稿':' · 示例');
+     result=buildLocalMemoryDraft({originalContent:ready?original:exampleText(draft.place),writingIntent:intent.value,styleId,pointName:label(draft.place)});
+     $('#deskmemoryRewriteDraft').textContent=result||'请在正文中写下你的故事';
+     if(ready)$('#deskuseRewriteDraft').disabled=!result;
+   }
+   $('#deskwritingStyleGrid').onclick=e=>{
+     const option=e.target.closest('[data-writing-style]');
+     if(option){styleId=option.dataset.writingStyle;refresh()}
+   };
+   intent.oninput=refresh;
+   function save(adopt){
+     draft.styleId=styleId;
+     draft.writingIntent=intent.value.trim();
+     // null 表示还没确认，空字符串表示已选原文。示例文字不会写入投稿。
+     draft.rewrite=ready?(adopt?result:''):null;
+     remember();syncStyle();
+     if(thenPreview)preview();else close();
+   }
+   if(ready){
+     $('#deskkeepOriginalMemory').onclick=()=>save(false);
+     $('#deskuseRewriteDraft').onclick=()=>save(true);
+   }else $('#saveStyle').onclick=()=>save(false);
+   refresh();
+ }
+
+ async function preview(){
+   if(busy||editing)return;
+   const field=$('#memoryText');
+   if(!draft.text.trim()){field.setCustomValidity('请写一两句话介绍照片或故事。');field.reportValidity();return}
+   if(draft.styleId!=='original'&&draft.rewrite===null&&draft.text.trim().length>=10){stylePicker(true);return}
+   close();
+   editing=draft;
+   await openContributionModal(point,{...draft,fields:{
+     pointId:point.id,contributionContent:draft.text,contributionWritingIntent:draft.writingIntent,
+     contributionTime:draft.time||'',contributionContact:draft.contact||'',contributionMemoryType:kindValue(draft.kind),
+     style:draft.styleId,draft:draft.rewrite||undefined,accepted:!!draft.rewrite,
+     meta:draft.rewrite?{engine:'local'}:null
+   }});
+ }
+ function returnToEditor(modal){
+   if(!editing)return;
+   const saved=editing;
+   editing=null;
+   saved.photos.forEach(url=>URL.revokeObjectURL(url));
+   drafts.delete(saved.place.id);
+   if(!modal.querySelector('#contributionForm').hidden){
+     const chosen=activeContributionPoint||saved.place;
+     const files=getSelectedImages();
+     const get=id=>modal.querySelector('#'+id).value;
+     const type=get('contributionMemoryType');
+     const next={...saved,place:chosen,files,photos:files.map(file=>URL.createObjectURL(file)),text:get('contributionContent'),
+        writingIntent:get('contributionWritingIntent'),styleId:selectedWritingStyle,
+        time:get('contributionTime'),contact:get('contributionContact'),kind:type==='place_name'?'place':type==='oral_history'?'oral':saved.kind==='story'?'story':'photo',
+        rewrite:currentRewriteAccepted?currentRewriteDraft:'',allow:$('#consentToPublish').checked,rights:$('#rightsConfirmed').checked};
+     drafts.set(chosen.id,next);point=chosen;
+   }
+   if(tab==='write'){compose();highlight()}
+ }
+   function scene(){
+     const img=point.currentImagePreview||point.oldImagePreview;
+     return `<button class="place-scene" data-scene aria-label="查看${placeTitle()}图像">
+        <img src="${esc(img)}" alt="${point.currentImagePreview?'今景':'古图局部'}">
+        <span>${placeTitle()}</span>${simple?'':svg('expand')}
+      </button>`;
+   }
+   function photoForm(){
+     const text=point.extended.trim()||point.quick.trim();
+       const sample='例如，'+exampleText(point);
+     const placeholder=()=>draft.kind==='photo'?sample:kinds[draft.kind][1];
+     pane.innerHTML=`<div class="scene-frame">${scene()}
+        <button data-expand-guide aria-label="展开${placeTitle()}历史导读" title="历史导读" aria-expanded="false" aria-controls="guideText">${art('history')}</button>
+      </div>
+      <section class="place-intro" id="guideText" hidden>
+       <div class="history-tools"><h2>历史导读</h2>${point.oldImagePreview&&point.currentImagePreview?`<button data-scene>${svg('gallery')}古今对照</button>`:''}</div>
+       ${renderParagraphs(text)}
+       <details><summary>地点信息</summary><div>${esc(point.nameModern)} · ${esc(point.type)} · ${esc(getStatusLabel(point))}</div><div>古图标注　${esc(point.nameAncient)}</div></details>
+       <div class="source-tools"><button data-sources data-context="${point.id}">文献出处${svg('right')}</button><button data-collapse-guide>收起导读${svg('right')}</button></div>
+      </section>
+      <section class="write-here">
+       <div class="file-head" id="selectedPhotos" hidden><b>投稿照片</b><span aria-live="polite"></span></div>
+       ${photoControl}
+       <div class="desk-section"><h2><label class="kind-picker"><select aria-label="投稿类型">${['photo','story','place','oral'].map(k=>`<option value="${k}" ${draft.kind===k?'selected':''}>${k==='photo'?'照片说明':kinds[k][2]}</option>`).join('')}</select>${svg('right')}</label></h2><span id="counter"></span></div>
+       <div class="write-paper"><textarea id="memoryText" aria-label="照片说明或故事" required maxlength="1200" placeholder="${esc(placeholder())}">${esc(draft.text)}</textarea></div>
+       <button type="button" data-style-picker aria-haspopup="dialog" aria-controls="join"><b>文风偏好</b><span></span>${svg('right')}</button>
+       ${approvalFields('write-')}
+       <button class="preview-here" data-go="preview">预览投稿${svg('arrow')}</button>
+
+      </section>`;
+     const book=$('[data-expand-guide]'),guideText=$('#guideText');
+     function expand(on){
+       book.setAttribute('aria-expanded',String(on));
+       book.setAttribute('aria-label',`${on?'收起':'展开'}${label(point)}历史导读`);
+       book.title=on?'收起历史导读':'历史导读';
+       guideText.hidden=!on;
+       if(!on){pane.scrollTop=0;book.focus({preventScroll:true})}
+     }
+     book.onclick=()=>expand(guideText.hidden);
+     $('[data-collapse-guide]').onclick=()=>expand(false);
+     $('.kind-picker select').onchange=e=>{
+       draft.kind=e.target.value;
+       $('#memoryText').placeholder=placeholder();
+       if(withContent(draft))remember();
+     };
+     $('[data-style-picker]').onclick=()=>stylePicker();
+     bindEditor();wireApprovals(pane);syncStyle();
+   }
+
+ function showAlbum(){
+   const all=sortPublicMemories([...approvedMemoriesByPoint.values()].flat());
+   const count=m=>m.imageFileIds?.length||Number(m.imageCount)||0;
+   let list=all.filter(m=>allPublic||m.pointId===point.id);
+   if(albumMode==='photos')list.sort((a,b)=>Number(!!count(b))-Number(!!count(a)));
+   if(albumMode==='text')list=list.filter(m=>!count(m));
+   const options=[['photos','照片优先'],['popular','按点赞数'],['text','只看文字']];
+   function card(m,i){
+     const id=esc(m.id),name=esc(byId.has(m.pointId)?label(byId.get(m.pointId)):m.pointName||'成都');
+     const place=`<span class="album-place">${placeIcon}${name}</span>`;
+     const src=m.imageUrls?.[0];
+     const cover=src?`<img ${i>5?'loading="lazy"':''} src="${esc(memoryPreviewUrl(src,480))}" data-memory-original="${esc(src)}" alt="${name}投稿照片">`:'<span class="missing-picture">照片暂未加载</span>';
+     return `<article class="mem-tile actual-post album-card ${count(m)?'':'is-letter'}" data-public-memory-id="${id}">
+       <button class="tile-open" data-post="${id}">${count(m)?`<span class="tile-image">${cover}${count(m)>1?`<span class="real-n">${svg('gallery')}${count(m)}</span>`:''}${place}</span>`:place}
+       <strong>${esc(Array.from(memoryDisplayText(m)||'影像记忆').slice(0,130).join(''))}</strong></button>
+       <div class="tile-bottom"><button data-like data-public-like="${id}" aria-label="点赞" aria-pressed="${!!m.likedByMe}">${heart}<span>${memoryLikeCount(m)}</span></button>
+       <button data-post="${id}" data-comments aria-label="查看和写留言">${chat}留言</button></div><span role="status" data-like-status></span></article>`;
+   }
+   pane.innerHTML=`<div class="feed-heading album-heading"><div>
+    ${allPublic?`<h2>全部点位 <span>${list.length} 篇</span></h2>`:`<button data-switch-feed>${svg('left')}全部</button><h2>${placeTitle()}</h2>`}</div>
+    <label><select aria-label="浏览方式">${options.map(([k,name])=>`<option value="${k}" ${k===albumMode?'selected':''}>${name}</option>`).join('')}</select>${svg('right')}</label></div>
+    <div class="feed-posts album">${list.map(card).join('')||'<p class="empty-msg">暂时没有符合条件的投稿。</p>'}</div>`;
+   pane.querySelector('select').onchange=e=>{albumMode=e.target.value;pane.scrollTop=0;showAlbum()};
+ }
+ function syncLikes(){
+   if(tab!=='public')return;
+   const posts=new Map([...approvedMemoriesByPoint.values()].flat().map(m=>[m.id,m]));
+   for(const b of pane.querySelectorAll('[data-public-like]')){
+     const m=posts.get(b.dataset.publicLike);
+     if(!m)continue;
+     b.setAttribute('aria-pressed',String(m.likedByMe));b.setAttribute('aria-label',m.likedByMe?'取消点赞':'点赞');
+     b.querySelector('span').textContent=memoryLikeCount(m);
+   }
+ }
+ async function loadAlbum(version){
+   pane.innerHTML='<p role="status">正在读取公众记忆…</p>';
+   const ok=await loadApprovedMemories();
+   if(version!==sequence)return;
+   if(!ok){pane.innerHTML='<p role="status">公众记忆暂时无法读取。</p><button data-reload>重试</button>';return}
+   try{await loadPublicMemoryImages()}catch{/* An individual photo must not hide a public story. */}
+   if(version===sequence)showAlbum();
+ }
+ function highlight(){
+   rows.forEach(b=>b.setAttribute('aria-pressed',String((tab!=='public'||!allPublic)&&b.dataset.pointKey===point.id)));
+ }
+ function find(on){
+   $('#deskSearch').hidden=!on;$('.desk-line').hidden=on;
+   if(on)search.focus();
+   else{search.value='';rows.forEach(b=>b.hidden=false);$('#noPoint').hidden=true}
+ }
+ search.oninput=()=>{
+   const term=search.value.trim().replace(/\s/g,'').toLowerCase();
+   rows.forEach((b,i)=>b.hidden=![places[i].nameModern,places[i].nameAncient,places[i].id].some(a=>String(a).toLowerCase().includes(term)));
+   $('#noPoint').hidden=rows.some(b=>!b.hidden);stops.scrollTop=0;
+ };
+ $('#deskSearch').onsubmit=e=>{e.preventDefault();const b=rows.find(b=>!b.hidden);if(b)open(tab,b.dataset.pointKey)};
+ function open(next,id){
+   if(!tabs.some(([key])=>key===next))return;
+   const version=++sequence;
+   if(!$('#myMemoryPanel').hidden && next!=='mine')closeMyMemoryPanel();
+   if(byId.has(id))point=byId.get(id);
+   find(false);
+   const previous=tab;
+   tab=next;desk.dataset.current=tab;
+   desk.querySelectorAll('.desk-tabs button').forEach(b=>b.setAttribute('aria-pressed',String(tab===b.dataset.desk)));
+   if(tab==='public'){allPublic=!id;if(previous!==tab)albumMode='photos'}
+   stops.hidden=pane.hidden=$('[data-lookup]').hidden=tab==='ask'||tab==='mine';
+   ask.hidden=tab!=='ask';
+   highlight();
+   pane.setAttribute('aria-label',tab==='public'?'公众记忆':label(point)+' · 个人投稿');
+   if(!stops.hidden)stops.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+   pane.scrollTop=0;
+   if(tab==='write')compose();
+   if(tab==='public')loadAlbum(version);
+   if(tab==='mine'){
+     document.body.style.setProperty('--desk-head',desk.querySelector('.sky').offsetHeight+'px');
+     openMyMemoryPanel();
+   }
+   if(tab==='ask'&&!$('#aiQuestionInput').value){
+     const select=$('#aiPointSelect');select.value=previous==='public'&&allPublic?'all':point.id;
+     select.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+ }
+ function mapPicker(){
+   const canvas=$('#mapCanvas'),holder=canvas.parentNode;
+   openPage('地图选点',`<div id="mapPicker"><div class="pick-scroll"></div><div class="pick-tools"><button data-zoom="1.4" aria-label="放大">＋</button><button data-zoom="1">复位</button><button data-zoom=".72" aria-label="缩小">−</button></div></div>`);
+   const frame=$('.pick-scroll');
+   frame.append(canvas);
+   let zoom=1;
+   function size(factor){
+     const center=(frame.scrollLeft+frame.clientWidth/2)/Math.max(frame.scrollWidth,1);
+     zoom=factor===1?1:Math.min(4,Math.max(1,zoom*factor));
+     canvas.style.width=zoom*100+'%';frame.scrollLeft=center*frame.scrollWidth-frame.clientWidth/2;
+     requestAnimationFrame(layoutMapLabels);
+   }
+   join.classList.add('show-map');size(1);
+   function choose(e){
+     const b=e.target.closest('[data-point-id]');
+     if(b){e.stopPropagation();close();open(tab,b.dataset.pointId)}
+     const z=e.target.closest('[data-zoom]');if(z)size(Number(z.dataset.zoom));
+   }
+   panel.addEventListener('click',choose,true);
+   join.addEventListener('close',()=>{
+     panel.removeEventListener('click',choose,true);join.classList.remove('show-map');
+     canvas.style.removeProperty('width');holder.append(canvas);
+   },{once:true});
+ }
+ function showScene(){
+   const pics=[[point.oldImagePreview,point.nameAncient,'古图'],[point.currentImagePreview,point.nameModern,'今景']];
+   openPage(placeTitle(),pics.filter(([url])=>url).map(([url,name,key])=>`<figure><img alt="${key}" src="${esc(url)}"><figcaption>${key}　${esc(name)}</figcaption></figure>`).join(''));
+ }
+ function identity(){
+   const logged=window.tuhuiAccount.signedIn();
+   const button=$('[data-account]');button.textContent=logged?'已登录':'登录';
+   button.setAttribute('aria-pressed',String(logged));button.title=logged?'账号管理':'使用邮箱验证码登录';
+   $('[data-guest]').setAttribute('aria-pressed',String(!logged));
+ }
+ function more(){
+   openPage('更多服务',`<div class="more-panel"><button data-help>${svg('book')}投稿指南</button><button data-restore>${svg('pen')}打开暂存稿</button><button data-walk>${svg('path')}行走路线</button><button data-archive>${svg('gallery')}项目档案</button></div>`);
+ }
+ join.addEventListener('click',e=>{
+   const b=e.target.closest('button');if(!b)return;
+   if(b.hasAttribute('data-help'))openPage('投稿指南','<h3>1　选择点位</h3><p>点左侧地名，或在古图上选点。点书本图标可读历史导读。</p><h3>2　留下照片和故事</h3><p>一次最多选 5 张，也可以只写文字。写下时间、人物、地点和你的感想。</p><h3>3　预览并投稿</h3><p>选择文风，核对两项授权后确认投稿。在“我的”查看审核进度、留言和徽章。</p>');
+   else if(b.hasAttribute('data-restore')){close();openContributionModal(null)}
+   else if(b.hasAttribute('data-archive')){close();setProjectDrawer(true)}
+   else if(b.hasAttribute('data-walk')){close();setWalkScene(true)}
+ });
+ desk.addEventListener('click',async e=>{
+   const b=e.target.closest('button');if(!b||b.disabled)return;
+   const d=b.dataset;
+   if(d.desk)open(d.desk);
+   else if(d.lookup!==undefined)find(true);
+   else if(d.cancelFind!==undefined)find(false);
+   else if(d.resetSearch!==undefined){search.value='';search.oninput();search.focus()}
+   else if(d.pointKey)open(tab,d.pointKey);
+   else if(d.pickMap!==undefined)mapPicker();
+   else if(d.scene!==undefined)showScene();
+   else if(d.sources!==undefined)openPage('文献出处',`<p>${esc(point.evidence||point.source||'')}</p>${renderPointEvidenceCards(point)}`);
+   else if(d.more!==undefined)more();
+   else if(d.guest!==undefined){
+     if(window.tuhuiAccount.signedIn())$('[data-account]').click();
+     else openPage('游客模式','<p>可以直接投稿。回到这台设备的同一浏览器，在“我的”查看投稿、徽章和新留言。需要在其他设备查看时，请先在这里登录邮箱。</p>');
+   }
+   else if(d.slot!==undefined)loadPhoto(Number(d.slot));
+   else if(d.erase!==undefined)setPhoto(Number(d.erase),null);
+   else if(d.go==='preview')preview();
+   else if(d.switchFeed!==undefined||d.reload!==undefined)open('public',d.reload!==undefined&&!allPublic?point.id:'');
+   else if(d.publicLike){await setPublicMemoryLike(b);syncLikes();if(b.isConnected&&b.closest('article').querySelector('[data-like-status]').textContent==='正在保存…')b.closest('article').querySelector('[data-like-status]').textContent=''}
+   else if(d.post){
+     await openPublicMemoryPanel(null,b,d.post);
+     if(d.comments!==undefined)$('#publicMemoryPanel .memory-comments')?.scrollIntoView({block:'start'});
+   }
+   else if(d.mapCover!==undefined)openPage('成都府图',`<img alt="成都府图" src="${new URL('media/optimized/chengdu-map-original.webp',STATIC_ASSET_BASE)}">`);
+   else if(b.matches('.ask-prompt')){
+     $('#aiQuestionInput').value=b.textContent.trim();
+     $('#aiAskForm').requestSubmit();
+   }
+ });
+ window.tuhuiDesk={open,syncLikes,returnToEditor};
+ window.addEventListener('tuhui:identity',identity);
+ window.addEventListener('tuhui:account-changed',()=>{
+   identity();editing=null;
+   if(!window.tuhuiAccount.signedIn()){
+     drafts.forEach(d=>d.photos.forEach(url=>URL.revokeObjectURL(url)));
+     drafts.clear();
+   }
+   pane.replaceChildren();startChat();
+   if(tab!=='mine')open(tab,tab==='public'&&allPublic?'':point.id);
+ });
+ document.body.classList.add('rail-layout','focus-layout','arriving');
+ document.body.classList.remove('desk-loading');
+ identity();
+ const initial=location.hash.slice(1);
+ open(['public','ask'].includes(initial)?initial:'write');
+ if(initial==='map')mapPicker();
+ if(initial==='project')setProjectDrawer(true);
+ window.addEventListener('tuhui:cloud-ready',e=>{
+   if(!e.detail.ready)return;
+   if(tab==='public')loadAlbum(++sequence);
+   if(initial==='mine'||tab==='mine')open('mine');
+ },{once:true});
+}
