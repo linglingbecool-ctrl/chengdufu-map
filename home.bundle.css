@@ -7958,8 +7958,8 @@ body.scene-overlay-open {
 .place-scene:has(small):after{background:linear-gradient(0deg,#0d1d19e0,rgba(13,29,25,.56) 42%,transparent 88%)}
 .focus-layout .scene-frame .place-scene span:has(small){bottom:10px}
 .place-scene small{font:500 clamp(14px,3.55vw,16px)/1.45 var(--sans);letter-spacing:normal;margin-inline:-.45em;text-wrap:balance;text-shadow:0 1px 3px #101915}
-.focus-layout .scene-frame [data-expand-guide]{position:absolute;bottom:9px;right:9px;width:44px;height:44px;font:650 16px/1 var(--sans);white-space:nowrap;background:var(--sheet);color:var(--deep);border-radius:50%;box-shadow:0 2px 8px #05191455}
-.focus-layout .scene-frame [aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--jade),0 0 0 2px white}
+.focus-layout .scene-frame [data-expand-guide]{position:absolute;bottom:9px;right:9px;width:44px;height:44px;font:650 16px/1 var(--sans);white-space:nowrap;background:var(--jade);color:#fff;border-radius:50%;box-shadow:0 0 0 1.5px #fff,0 2px 8px #05191455}
+#desk [data-expand-guide]:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .focus-layout #guideText h2{font-size:19px;margin:14px 0 6px}
 .focus-layout #guideText p{font-size:16px;line-height:1.8;color:var(--charcoal)}
 .focus-layout #guideText{padding-bottom:2px}
