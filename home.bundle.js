@@ -1454,7 +1454,7 @@ window.TUHUI_CONFIG = Object.freeze({
 // 版本：2026-08-12-V3-零模型智能整理接入
 // ===============================================
 
-const APP_VERSION = "20261221-desk01";
+const APP_VERSION = "20261221-desk02";
 // Resolve display assets beside the loaded script, including the static mirror.
 const STATIC_ASSET_BASE = new URL("./", document.currentScript?.src || location.href).href;
 
@@ -10839,7 +10839,7 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
        const sample='例如，'+exampleText(point);
      const placeholder=()=>draft.kind==='photo'?sample:kinds[draft.kind][1];
      pane.innerHTML=`<div class="scene-frame">${scene()}
-        <button data-expand-guide aria-label="展开${placeTitle()}历史导读" title="历史导读" aria-expanded="false" aria-controls="guideText">${art('history')}</button>
+        <button data-expand-guide aria-label="展开${placeTitle()}历史导读" title="历史导读" aria-expanded="false" aria-controls="guideText">导读</button>
       </div>
       <section class="place-intro" id="guideText" hidden>
        <div class="history-tools"><h2>历史导读</h2>${point.oldImagePreview&&point.currentImagePreview?`<button data-scene>${svg('gallery')}古今对照</button>`:''}</div>
@@ -10857,15 +10857,16 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
        <button class="preview-here" data-go="preview">预览投稿${svg('arrow')}</button>
 
       </section>`;
-     const book=$('[data-expand-guide]'),guideText=$('#guideText');
+     const guideButton=$('[data-expand-guide]'),guideText=$('#guideText');
      function expand(on){
-       book.setAttribute('aria-expanded',String(on));
-       book.setAttribute('aria-label',`${on?'收起':'展开'}${label(point)}历史导读`);
-       book.title=on?'收起历史导读':'历史导读';
+       guideButton.setAttribute('aria-expanded',String(on));
+       guideButton.setAttribute('aria-label',`${on?'收起':'展开'}${label(point)}历史导读`);
+       guideButton.textContent=on?'收起':'导读';
+       guideButton.title=on?'收起历史导读':'历史导读';
        guideText.hidden=!on;
-       if(!on){pane.scrollTop=0;book.focus({preventScroll:true})}
+       if(!on){pane.scrollTop=0;guideButton.focus({preventScroll:true})}
      }
-     book.onclick=()=>expand(guideText.hidden);
+     guideButton.onclick=()=>expand(guideText.hidden);
      $('[data-collapse-guide]').onclick=()=>expand(false);
      $('.kind-picker select').onchange=e=>{
        draft.kind=e.target.value;
@@ -10998,7 +10999,7 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
  }
  join.addEventListener('click',e=>{
    const b=e.target.closest('button');if(!b)return;
-   if(b.hasAttribute('data-help'))openPage('投稿指南','<h3>1　选择点位</h3><p>点左侧地名，或在古图上选点。点书本图标可读历史导读。</p><h3>2　留下照片和故事</h3><p>一次最多选 5 张，也可以只写文字。写下时间、人物、地点和你的感想。</p><h3>3　预览并投稿</h3><p>选择文风，核对两项授权后确认投稿。在“我的”查看审核进度、留言和徽章。</p>');
+   if(b.hasAttribute('data-help'))openPage('投稿指南','<h3>1　选择点位</h3><p>点左侧地名，或在古图上选点。点图片右下角的“导读”，了解这里的历史。</p><h3>2　留下照片和故事</h3><p>一次最多选 5 张，也可以只写文字。写下时间、人物、地点和你的感想。</p><h3>3　预览并投稿</h3><p>选择文风，核对两项授权后确认投稿。在“我的”查看审核进度、留言和徽章。</p>');
    else if(b.hasAttribute('data-restore')){close();openContributionModal(null)}
    else if(b.hasAttribute('data-archive')){close();setProjectDrawer(true)}
    else if(b.hasAttribute('data-walk')){close();setWalkScene(true)}

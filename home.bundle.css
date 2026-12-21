@@ -7860,7 +7860,7 @@ body.scene-overlay-open {
 .desk-section h2 svg,.collection .archive-link svg:first-child{color:var(--jade);stroke-width:2}
 .desk-section button,.source-tools button,.feed-heading button,.mine-clear{gap:2px;font-size:14px;color:var(--deep);font-weight:520}
 .desk-section button svg,.kind-picker svg,.source-tools svg,.feed-heading button svg{width:15px;height:15px;transform:rotate(90deg)}
-.desk-section [data-expand-guide][aria-expanded=true] svg,.source-tools button:last-child svg{transform:rotate(-90deg)}
+.source-tools button:last-child svg{transform:rotate(-90deg)}
 .source-tools button:first-child svg,.feed-heading button svg{transform:none}
 .source-tools{display:flex;justify-content:space-between}
 .place-intro{border-bottom:1px solid var(--line);padding-bottom:14px}
@@ -7958,8 +7958,7 @@ body.scene-overlay-open {
 .place-scene:has(small):after{background:linear-gradient(0deg,#0d1d19e0,rgba(13,29,25,.56) 42%,transparent 88%)}
 .focus-layout .scene-frame .place-scene span:has(small){bottom:10px}
 .place-scene small{font:500 clamp(14px,3.55vw,16px)/1.45 var(--sans);letter-spacing:normal;margin-inline:-.45em;text-wrap:balance;text-shadow:0 1px 3px #101915}
-.focus-layout .scene-frame [data-expand-guide]{position:absolute;bottom:9px;right:9px;width:44px;height:44px;background:var(--sheet);color:var(--deep);border-radius:50%;box-shadow:0 2px 8px #05191455}
-.focus-layout .scene-frame [data-expand-guide] svg{width:30px;height:29px}
+.focus-layout .scene-frame [data-expand-guide]{position:absolute;bottom:9px;right:9px;width:44px;height:44px;font:650 16px/1 var(--sans);white-space:nowrap;background:var(--sheet);color:var(--deep);border-radius:50%;box-shadow:0 2px 8px #05191455}
 .focus-layout .scene-frame [aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--jade),0 0 0 2px white}
 .focus-layout #guideText h2{font-size:19px;margin:14px 0 6px}
 .focus-layout #guideText p{font-size:16px;line-height:1.8;color:var(--charcoal)}
