@@ -1454,7 +1454,7 @@ window.TUHUI_CONFIG = Object.freeze({
 // 版本：2026-08-12-V3-零模型智能整理接入
 // ===============================================
 
-const APP_VERSION = "20261218-desk05";
+const APP_VERSION = "20261221-desk01";
 // Resolve display assets beside the loaded script, including the static mirror.
 const STATIC_ASSET_BASE = new URL("./", document.currentScript?.src || location.href).href;
 
@@ -10827,9 +10827,11 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
  }
    function scene(){
      const img=point.currentImagePreview||point.oldImagePreview;
-     return `<button class="place-scene" data-scene aria-label="查看${placeTitle()}图像">
+     const title=placeTitle();
+     const note=esc(point.nameModern.slice(label(point).length).replace(/^（(?:今|现)?(.+一带)）$/,'（今$1）'));
+     return `<button class="place-scene" data-scene aria-label="查看${title}${note}图像">
         <img src="${esc(img)}" alt="${point.currentImagePreview?'今景':'古图局部'}">
-        <span>${placeTitle()}</span>${simple?'':svg('expand')}
+        <span>${title}${note?`<small>${note}</small>`:''}</span>${simple?'':svg('expand')}
       </button>`;
    }
    function photoForm(){

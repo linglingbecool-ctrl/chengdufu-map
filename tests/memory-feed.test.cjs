@@ -12,12 +12,12 @@ assert.match(html,/data:image\/svg\+xml/);assert.doesNotMatch(html,/current.jpg|
 assert.equal((html.match(/data-public-post=/g)||[]).length,3);
 assert.equal((html.match(/class="memory-feed-column"/g)||[]).length,2);
 assert.doesNotMatch(html,/审核状态|投稿类型|public-memory-types/);
-const points=JSON.parse(fs.readFileSync('points.json'));const old=JSON.parse(require('node:child_process').execFileSync('git',['show','c7cb5f0:points.json'],{encoding:'utf8'}));
+const points=JSON.parse(fs.readFileSync('points.json'));const old=JSON.parse(require('node:child_process').execFileSync('git',['show','e693786:points.json'],{encoding:'utf8'}));
 // 地图下架不删除投稿；保留点位 ID、坐标及其余历史资料。
 const removedIds=new Set(['dafosi','chengduxianwenmiao','wenchanggong']);
 const renamed={tianyashi:'天涯石',mancheng:'满城（宽窄巷子、人民公园一带）',huayangxian:'华阳县治所（正府街一带）',chengdufuwenmiao:'成都府文庙（文翁路一带）'};
 // Image additions/previews are maintained separately; keep the historical text,
-// IDs and coordinates invariant against the October 28 release, including the added and paragraph-formatted guides.
+// IDs and coordinates invariant against the 1218 release, including the revised Sichuan University and Huaxiba guides.
 const imageFields=new Set(['oldImage','currentImage','oldImagePreview','currentImagePreview','oldImageCaption','imageAttribution','imageSourceUrl','imageLicenseUrl']);
 const withoutImages=p=>Object.fromEntries(Object.entries(p).filter(([key])=>!imageFields.has(key)));
 for(const previous of old){

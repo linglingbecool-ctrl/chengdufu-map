@@ -164,7 +164,7 @@
  .desk-line{height:40px}
 }
 /* 四个主栏目共用固定导航，点位和编辑器独立滚动。 */
-.focus-layout .desk-line{gap:0;height:54px;margin-right:-8px}
+.focus-layout .desk-line{gap:0;height:56px;margin-right:-8px}
 .focus-layout .desk-line .wordmark{font-size:23px;gap:7px}
 .focus-layout .desk-line .wordmark img{width:27px;height:27px}
 .focus-layout .desk-line button{width:42px}
@@ -175,16 +175,19 @@
 .focus-layout #deskSearch [data-cancel-find]{padding:0;width:32px;color:var(--muted);background:none}
 .focus-layout #deskSearch [type=submit]{padding:0 13px}
 .focus-layout .desk-tabs{grid-template-columns:repeat(4,auto);padding:0;margin:0 calc(-1 * var(--pad-x))}
-.focus-layout .desk-tabs button{position:relative;height:44px;padding-bottom:7px}
+.focus-layout .desk-tabs button{position:relative;height:62px;padding:0}
 .focus-layout .desk-tabs button b{font-size:clamp(15px,4.25vw,18px);font-weight:550;background:none;padding:0;color:var(--charcoal)}
 .focus-layout .desk-tabs [aria-pressed=true] b{color:var(--jade);font-weight:750}
-.focus-layout .desk-tabs [data-unread]:before{content:attr(data-unread);position:absolute;left:calc(50% + clamp(12px,3.6vw,16px));top:-2px;min-width:17px;padding:0 4px;box-sizing:border-box;font:700 12px/17px var(--sans);color:white;background:#bc3824;border-radius:12px;box-shadow:0 0 0 1.5px var(--paper);pointer-events:none}
+.focus-layout .desk-tabs [data-unread]:before{content:attr(data-unread);position:absolute;left:min(50% + clamp(12px,3.6vw,16px),100% - 34px);top:calc(50% - 25px);min-width:17px;padding:0 4px;box-sizing:border-box;font:700 12px/17px var(--sans);color:white;background:#bc3824;border-radius:12px;box-shadow:0 0 0 1.5px var(--paper);pointer-events:none}
 .focus-layout .mail-new{display:inline-block;margin-left:7px;padding:1px 7px;font:600 13px/1.5 var(--sans);border-radius:6px;background:#f9e2d6;color:#a03221;vertical-align:middle}
 .focus-layout .mail-list .thread{background:var(--sheet)}
 .focus-layout .desk-tabs [aria-pressed=true]:after{content:"";position:absolute;bottom:1px;left:50%;transform:translateX(-50%);border-radius:4px;width:42px;height:4px;background:var(--seal)}
 .focus-layout .scene-frame{position:relative;isolation:isolate}
 .focus-layout .place-scene{height:clamp(104px,14.2dvh,155px)}
-.focus-layout .scene-frame .place-scene span{bottom:15px;letter-spacing:.035em}
+.focus-layout .scene-frame .place-scene span{bottom:15px;right:61px;letter-spacing:.035em;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;text-align:left}
+.place-scene:has(small):after{background:linear-gradient(0deg,#0d1d19e0,rgba(13,29,25,.56) 42%,transparent 88%)}
+.focus-layout .scene-frame .place-scene span:has(small){bottom:10px}
+.place-scene small{font:500 clamp(14px,3.55vw,16px)/1.45 var(--sans);letter-spacing:normal;margin-inline:-.45em;text-wrap:balance;text-shadow:0 1px 3px #101915}
 .focus-layout .scene-frame [data-expand-guide]{position:absolute;bottom:9px;right:9px;width:44px;height:44px;background:var(--sheet);color:var(--deep);border-radius:50%;box-shadow:0 2px 8px #05191455}
 .focus-layout .scene-frame [data-expand-guide] svg{width:30px;height:29px}
 .focus-layout .scene-frame [aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--jade),0 0 0 2px white}
@@ -245,6 +248,7 @@
 .approvals [data-terms]{text-align:left}
 .focus-layout #desk .preview-here{margin-top:13px}
 @media(max-width:365px){
+ .focus-layout .place-scene:has(small):after{background:linear-gradient(20deg,#0d1d19e0,#0d1d19a6 55%,transparent)}
  .focus-layout .desk-line .wordmark{font-size:20px}
  .focus-layout .desk-line button{width:37px}
  .focus-layout #desk #slots.empty .batch-art{width:48px;height:48px}
@@ -255,6 +259,7 @@
 }
 @media(max-height:640px){
  .focus-layout .desk-line{height:46px}
+ .focus-layout .desk-tabs button{height:54px}
  .focus-layout .place-scene{height:94px}
 }
 
@@ -429,7 +434,7 @@
  .sky,.desk-grid{width:min(100%,1250px);margin-inline:auto}
  .desk-grid{border:1px solid var(--line);background:#fffaf0ac;border-radius:20px;margin-bottom:18px}
  .focus-layout .desk-line{height:65px}
- .focus-layout .desk-tabs button{height:50px}
+ .focus-layout .desk-tabs button{height:70px}
  #stops button{font-size:17px;min-height:58px}
  .focus-layout .feed-posts{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
  #desk .album .tile-open>strong{font-size:16px;padding:12px 12px 0}
@@ -442,19 +447,20 @@
  .focus-layout .place-scene{height:230px}
 }
 @media(min-width:950px){
- .sky{display:grid;grid-template-columns:1fr auto;align-items:center;padding:0 12px;min-height:88px;position:relative;box-shadow:none}
+ .sky{display:grid;grid-template-columns:1fr auto;align-items:center;padding:0 12px;min-height:96px;position:relative;box-shadow:none}
  .desk-line .wordmark{font-size:25px}
  .focus-layout .desk-line{grid-column:1/-1;grid-row:1;margin:0;gap:10px}
  .focus-layout .desk-tabs{width:min(50vw,620px);grid-area:1/1/2/3;justify-self:center;margin:0}
- .focus-layout .desk-tabs button{height:50px;font-size:18px;padding:0}
- .focus-layout .desk-tabs [aria-pressed=true]:after{bottom:-1px}
+ .focus-layout .desk-tabs button{font-size:18px}
+ .focus-layout .desk-tabs [aria-pressed=true]:after{bottom:5px}
  .focus-layout .sky:has(#deskSearch:not([hidden])) .desk-tabs{display:none}
  .focus-layout #deskSearch{width:min(700px,80%);margin:0 auto}
  #desk[data-current=write] #rightPane{display:grid;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto 1fr;gap:15px 30px;padding:28px}
  #desk .write-here{grid-column:2;grid-row:1/3}
  #desk .focus-place{grid-column:1}
  #desk .scene-frame .place-scene{height:clamp(280px,42dvh,458px)}
- #desk .place-scene span{font-size:36px;bottom:20px;left:20px}
+ #desk .place-scene span{font-size:36px;bottom:20px;left:20px;column-gap:12px}
+ #desk .place-scene small{font-size:18px}
  #desk #guideText{grid-column:1}
  .focus-layout #desk #memoryText{height:clamp(140px,22dvh,265px)}
  .focus-layout #desk #slots.empty .add-batch{min-height:128px}

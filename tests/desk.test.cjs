@@ -47,6 +47,12 @@ async function check(b,width,height){
   await p.keyboard.press('Escape');await at('#projectDrawer').waitFor({state:'hidden'});
   assert.equal(await p.locator('[data-point-key]').count(),29);
   assert.equal(await p.locator('.desk-tabs button').count(),4);
+  for(const [key,caption] of [['mancheng','满城（今宽窄巷子、人民公园一带）'],['wukuaishi','五块石（古图地标）']]){
+    const row='[data-point-key="'+key+'"]';
+    await hit(row);
+    assert.equal(await at(row).innerText(),caption.split('（')[0]);
+    assert.equal(await at('.place-scene span').textContent(),caption);
+  }
   await hit('[data-point-key="sichuandaxue"]');await hit('[data-expand-guide]');
   assert.doesNotMatch(await at('#guideText').innerText(),/欢迎/);
   await hit('[data-expand-guide]');await hit('[data-pick-map]');
