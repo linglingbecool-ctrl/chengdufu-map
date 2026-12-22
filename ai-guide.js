@@ -772,9 +772,8 @@
     processNextQueuedQuestion();
   }
 
-  // 只处理已核对的单一问题。指定书名、追问其他细节或复合提问仍交给全库检索。
+  // 只处理有对应原页或导读的单一问题。其他书目、细节及复合提问继续查全库。
   function verifiedPointAnswer(question, pointId) {
-    if (/[《》]/.test(question)) return null;
     const subject = normalizeDemoQuestionText(question).replace(/^(?:请问|请|能否|可以)?(?:介绍一下|介绍|讲讲|说说)?/, "")
       .replace(/[吗呢呀啊吧]+$/, "");
     const q = subject.replace(/成都|清代|清朝|今天|如今|今日|现在|当年|当时|的/g, "");
@@ -784,6 +783,12 @@
       const refs = sources.map((r, i) => `${i+1}｜${r.title}｜${r.pageLabel}`).join("\n");
       return {answer: `结论\n${answer}\n\n文献依据\n${refs}`, route: "verified-point"};
     }
+    // 《成都通览》PDF 第37页（书页25）分项与总数并列，不能用乘法改写原书。
+    if (subject.includes("成都通览") && (subject.includes("满城") || pointId === "mancheng") &&
+        /官街|兵丁胡同/.test(subject) &&
+        !subject.replace(/成都通览|满城|八旗|官街|兵丁胡同|有多少条|几条|共多少条|如何|怎样|怎么|记载|记述|写|说|和|与|的|是|中|里|有|各|共/g, ""))
+      return cited("《成都通览》记满城每旗有一条官街，八旗共八条。书中先写“披甲兵丁小胡同三条”，又记“兵丁胡同共三十三条”。原文未说明两处的统计口径，不能直接按每旗三条推算总数。", "mancheng_tonglan_p37_01");
+    if (/[《》]/.test(question.replace("《成都府图》", ""))) return null;
     if (/宽窄巷子/.test(q) && (/满城|少城/.test(q) || pointId === "mancheng")) {
       const relation = q.replace(/满城|少城|宽窄巷子|之间|和|与|跟/g, "");
       if (/^(?:(?:有|是)?(?:什么|怎样|何|啥)?(?:历史)?(?:关系|联系|关联|渊源|区别|不同)|(?:是不是|是否|就是|是)(?:同一个地方|一回事|一部分)?|等同于|属于)$/.test(relation))
@@ -798,10 +803,30 @@
       return cited("青羊宫的两只铜羊来历不同。清雍正元年（1723年），张鹏翮从北京购得单角铜羊，赠给青羊宫。双角铜羊则是清道光九年（1829年）在成都铸造的。", "qingyanggong_jiexiang_p530_01", "qingyanggong_tonglan_p39_01");
 
     const points = typeof allPoints === "undefined" ? [] : allPoints;
-    const name = subject.replace(/的?(?:简介|是什么地方)$/, "");
-    const point = points.find(p => name === "这里" ? p.id === pointId : p.nameModern.split("（")[0] === name);
+    const modern = p => p.nameModern.split("（")[0];
+    const lookup = name => points.find(p => name === "这里" ? p.id === pointId : modern(p) === name);
+    const mapName = subject.match(/^(.+?)(?:在|于)(?:古图|成都府图)(?:上|中|里)?(?:叫什么(?:名字)?|怎么写|怎么标注|标作什么|有标注|有标出)$/);
+    if (mapName) {
+      const point = lookup(mapName[1]);
+      if (!point?.nameAncient) return null;
+      if (point.id === "jiuyanqiao") return {...findDemoQuestion("jiuyanqiao-map"), route:"point-guide"};
+      const answer = point.nameAncient.startsWith("古图未标注")
+        ? `《成都府图》没有标注“${modern(point)}”。网站标出的是今天的位置。`
+        : `《成都府图》在这一处标的是“${point.nameAncient}”。`;
+      return {answer, route:"point-guide"};
+    }
+    const where = subject.match(/^(.+?)(?:位于|在)(?:成都)?(?:哪儿|哪里|何处|什么地方|什么位置|哪一带|哪)$/);
+    if (where) {
+      const point = lookup(where[1]);
+      if (!point) return null;
+      // 仅摘取明确含方位的导读首句。不能凭点位坐标反推现址。
+      const location = [point.quick,point.extended].map(t => t?.split(/[。；\n]/)[0])
+        .find(line => line && /位于|坐落|在(?:成都|今|合江亭|文庙前街|督院街|旧城)|在.{1,6}畔/.test(line));
+      if (location) return {answer: `据${modern(point)}的历史导读，${location}。`, route:"point-guide"};
+    }
+    const point = lookup(subject.replace(/的?(?:简介|是什么地方)$/, ""));
     if (point?.quick && /介绍|讲讲|说说|简介|是什么地方/.test(question))
-      return {answer: `据${point.nameModern.split("（")[0]}的历史导读，${point.quick}`, route: "point-guide"};
+      return {answer: `据${modern(point)}的历史导读，${point.quick}`, route: "point-guide"};
     return null;
   }
 
