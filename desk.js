@@ -83,7 +83,7 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
  const chats=$('#aiMessages');
  const startChat=()=>{
    const cover=new URL('media/optimized/chengdu-map-960.webp',STATIC_ASSET_BASE);
-   chats.innerHTML=`<button class="ask-map" data-map-cover><img src="${cover}" alt="成都府图"><span>成都府图</span></button>
+   chats.innerHTML=`<button class="ask-map" data-map-cover><img loading="lazy" src="${cover}" alt="成都府图"><span>成都府图</span></button>
    <h3>想了解成都的哪段往事？</h3>
    ${['九眼桥在古图中叫什么？','九眼桥的名字是怎么来的？','红牌楼因何得名？'].map(q=>`<button class="ask-prompt">${q}${svg('arrow')}</button>`).join('')}`;
  };
@@ -347,7 +347,9 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
      bindEditor();wireApprovals(pane);syncStyle();
    }
 
+ let coverObserver;
  function showAlbum(){
+   coverObserver?.disconnect();
    const all=sortPublicMemories([...approvedMemoriesByPoint.values()].flat());
    const count=m=>m.imageFileIds?.length||Number(m.imageCount)||0;
    let list=all.filter(m=>allPublic||m.pointId===point.id);
@@ -357,8 +359,7 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
    function card(m,i){
      const id=esc(m.id),name=esc(byId.has(m.pointId)?label(byId.get(m.pointId)):m.pointName||'成都');
      const place=`<span class="album-place">${placeIcon}${name}</span>`;
-     const src=m.imageUrls?.[0];
-     const cover=src?`<img ${i>5?'loading="lazy"':''} src="${esc(memoryPreviewUrl(src,480))}" data-memory-original="${esc(src)}" alt="${name}投稿照片">`:'<span class="missing-picture">照片暂未加载</span>';
+     const cover=`<span class="missing-picture" data-cover="${i}">照片加载中…</span>`;
      return `<article class="mem-tile actual-post album-card ${count(m)?'':'is-letter'}" data-public-memory-id="${id}">
        <button class="tile-open" data-post="${id}">${count(m)?`<span class="tile-image">${cover}${count(m)>1?`<span class="real-n">${svg('gallery')}${count(m)}</span>`:''}${place}</span>`:place}
        <strong>${esc(Array.from(memoryDisplayText(m)||'影像记忆').slice(0,130).join(''))}</strong></button>
@@ -370,6 +371,34 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
     <label><select aria-label="浏览方式">${options.map(([k,name])=>`<option value="${k}" ${k===albumMode?'selected':''}>${name}</option>`).join('')}</select>${svg('right')}</label></div>
     <div class="feed-posts album">${list.map(card).join('')||'<p class="empty-msg">暂时没有符合条件的投稿。</p>'}</div>`;
    pane.querySelector('select').onchange=e=>{albumMode=e.target.value;pane.scrollTop=0;showAlbum()};
+   // Request only cover URLs here. The other photos belong to the opened post.
+   async function loadCovers(slots){
+     if(!slots.length)return;
+     const covers=await resolveMemoryImageUrls(slots.map(slot=>{
+       const m=list[slot.dataset.cover];
+       return {imageFileIds:m.imageFileIds?.slice(0,1),imageUrls:m.imageUrls};
+     }));
+     slots.forEach((slot,i)=>{
+       if(!slot.isConnected)return;
+       const src=covers[i].imageUrls?.[0];
+       if(!src){slot.textContent='照片暂未加载';return}
+       const img=new Image();
+       img.alt=slot.parentNode.querySelector('.album-place').textContent+'投稿照片';
+       img.dataset.memoryOriginal=src;
+       img.src=memoryPreviewUrl(src,matchMedia('(max-width: 500px)').matches?320:480);
+       slot.replaceWith(img);
+     });
+   }
+   const slots=[...pane.querySelectorAll('[data-cover]')];
+   if(!slots.length)return;
+   if(!window.IntersectionObserver){void loadCovers(slots);return}
+   void loadCovers(slots.slice(0,6));
+   coverObserver=new IntersectionObserver((entries,observer)=>{
+     const near=entries.filter(e=>e.isIntersecting).map(e=>e.target);
+     near.forEach(slot=>observer.unobserve(slot));
+     void loadCovers(near);
+   },{root:pane,rootMargin:'160px 0px'});
+   slots.slice(6).forEach(slot=>coverObserver.observe(slot));
  }
  function syncLikes(){
    if(tab!=='public')return;
@@ -386,8 +415,7 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
    const ok=await loadApprovedMemories();
    if(version!==sequence)return;
    if(!ok){pane.innerHTML='<p role="status">公众记忆暂时无法读取。</p><button data-reload>重试</button>';return}
-   try{await loadPublicMemoryImages()}catch{/* An individual photo must not hide a public story. */}
-   if(version===sequence)showAlbum();
+   showAlbum();
  }
  function highlight(){
    rows.forEach(b=>b.setAttribute('aria-pressed',String((tab!=='public'||!allPublic)&&b.dataset.pointKey===point.id)));
@@ -406,6 +434,7 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
  function open(next,id){
    if(!tabs.some(([key])=>key===next))return;
    const version=++sequence;
+   coverObserver?.disconnect();
    if(!$('#myMemoryPanel').hidden && next!=='mine')closeMyMemoryPanel();
    if(byId.has(id))point=byId.get(id);
    find(false);
@@ -520,12 +549,7 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
  document.body.classList.remove('desk-loading');
  identity();
  const initial=location.hash.slice(1);
- open(['public','ask'].includes(initial)?initial:'write');
+ open(['public','ask','mine'].includes(initial)?initial:'write');
  if(initial==='map')mapPicker();
  if(initial==='project')setProjectDrawer(true);
- window.addEventListener('tuhui:cloud-ready',e=>{
-   if(!e.detail.ready)return;
-   if(tab==='public')loadAlbum(++sequence);
-   if(initial==='mine'||tab==='mine')open('mine');
- },{once:true});
 }

@@ -4,7 +4,7 @@
 // 版本：2026-08-12-V3-零模型智能整理接入
 // ===============================================
 
-const APP_VERSION = "20261221-desk03";
+const APP_VERSION = "20261222-desk01";
 // Resolve display assets beside the loaded script, including the static mirror.
 const STATIC_ASSET_BASE = new URL("./", document.currentScript?.src || location.href).href;
 
@@ -40,6 +40,8 @@ let contributionDraftKey = "";
 let contributionReturnFocus = null;
 let contributionOpenToken = 0;
 let myMemoryFilter = "all";
+let myPanelVersion = 0;
+let myLikesStatus = "loading";
 
 /*
  * 城市记忆共创工坊：表达偏好标签。
@@ -317,6 +319,14 @@ window.tuhuiEnsureCloudBase = function () {
   }).catch(error => { cloudSdkPromise = null; throw error; });
   return cloudSdkPromise;
 };
+
+let cloudConnection = null;
+function ensureCloudConnection() {
+  if (cloudReady && cloudApp) return Promise.resolve(true);
+  // A tab opened during sign-in joins the same attempt. A failed attempt can be retried.
+  if (!cloudConnection) cloudConnection = initCloudBase().finally(() => { cloudConnection = null; });
+  return cloudConnection;
+}
 
 async function initCloudBase() {
   try {
@@ -787,6 +797,10 @@ let publicMemoriesLoadedAt = 0;
 let publicMemoriesLoadedEpoch = -1;
 
 async function loadApprovedMemories() {
+  if (!cloudReady && !(await ensureCloudConnection())) {
+    publicMemoriesError = "公开记忆暂未连接，请稍后重试。";
+    return false;
+  }
   // Only reuse this tab's successful, same-account response for 30 seconds.
   // Never persist public records or let a cached image URL authorize a record.
   if (publicMemoriesLoaded && publicMemoriesLoadedEpoch === publicReadEpoch &&
@@ -795,10 +809,6 @@ async function loadApprovedMemories() {
     const epoch = publicMemoriesLoadEpoch;
     const result = await publicMemoriesLoad;
     return epoch === publicReadEpoch ? result : loadApprovedMemories();
-  }
-  if (!cloudReady || !cloudApp) {
-    publicMemoriesError = "公开记忆暂未连接，请稍后重试。";
-    return false;
   }
   const epoch = publicReadEpoch;
   publicMemoriesLoadEpoch = epoch;
@@ -2543,6 +2553,21 @@ async function openMemoryPostcard(item, files = [], data = myContributionData) {
   });
 }
 
+function likedMemories() {
+  return Array.from(approvedMemoriesByPoint.values()).flat().filter(item => item.likedByMe === true);
+}
+
+// Only the likes tab depends on the public list. Never replace other tabs as it arrives.
+async function refreshMyLikes(version) {
+  const ok = await loadApprovedMemories();
+  if (version !== myPanelVersion) return;
+  myLikesStatus = ok ? "ready" : "error";
+  const counter = document.querySelector("#myMemoryPanel [data-my-filter=liked] strong");
+  if (!counter) return;
+  counter.textContent = ok ? likedMemories().length : "—";
+  if (myMemoryFilter === "liked") renderMyMemoryPanel();
+}
+
 function renderMyMemoryPanel() {
   const contentElement =
     document.querySelector(
@@ -2689,10 +2714,13 @@ function renderMyMemoryPanel() {
       )
       .join("");
 
-  const likedItems = Array.from(approvedMemoriesByPoint.values()).flat().filter(item => item.likedByMe === true);
+  const myPhotos = item => (item.imageUrls || []).length ? `<div class="my-memory-photos">${item.imageUrls.map(url => `<button type="button" data-my-image="${escapeHtml(url)}" aria-label="放大查看记忆照片"><img src="${escapeHtml(url)}" alt="${escapeHtml(item.pointName || "记忆")}照片" loading="lazy"></button>`).join("")}</div>` : Number(item.imageCount) > 0 ? '<p>照片暂未加载，可关闭后重新打开重试。</p>' : "";
+  const likedItems = likedMemories();
+  const showingLikes = myMemoryFilter === "liked";
+  const likesPending = myLikesStatus !== "ready";
   const received = myContributionData.receivedCounts;
   const receivedTotal = received ? Object.values(received).reduce((sum, n) => sum + n, 0) : null;
-  const filteredItems = (myMemoryFilter === "liked" ? likedItems : items).filter(item => myMemoryFilter === "all" || myMemoryFilter === "liked" || (myMemoryFilter === "received" ? received?.[item.id] > 0 : myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
+  const filteredItems = showingLikes ? likedItems : items.filter(item => myMemoryFilter === "all" || (myMemoryFilter === "received" ? received?.[item.id] > 0 : myMemoryFilter === "processing" ? ["pending", "processing"].includes(item.status) : myMemoryFilter === "lit" ? ["pending", "processing", "approved"].includes(item.status) : item.status === myMemoryFilter));
   const approvals = new Set(myContributionData.unreadApprovals || []);
   if (myMemoryFilter === "approved" && approvals.size)
     filteredItems.sort((a,b) => Number(approvals.has(b.id)) - Number(approvals.has(a.id)));
@@ -2702,7 +2730,9 @@ function renderMyMemoryPanel() {
     filteredItems.sort((a, b) => Number(!!unread[b.id]) - Number(!!unread[a.id]));
   }
   const replies = myMemoryFilter === "replies";
-  const footprintsHtml = sent || replies
+  const footprintsHtml = showingLikes && likesPending
+    ? `<div class="my-memory-empty" role="status">${myLikesStatus === "error" ? '点赞记录暂时无法读取。 <button type="button" class="btn ghost" data-retry-my-memory>重试</button>' : "正在读取点赞记录…"}</div>`
+    : sent || replies
     ? `<div ${replies ? "data-my-replies" : "data-sent-comments"}><div data-personal-list></div><p role="status"></p><button type="button" class="btn ghost" hidden>查看更多留言</button></div>`
     : filteredItems.length
       ? filteredItems
@@ -2726,7 +2756,7 @@ function renderMyMemoryPanel() {
                     </div>
                   </div>
 
-                  ${(item.imageUrls || []).length ? `<div class="my-memory-photos">${item.imageUrls.map(url => `<button type="button" data-my-image="${escapeHtml(url)}" aria-label="放大查看记忆照片"><img src="${escapeHtml(url)}" alt="${escapeHtml(item.pointName || "记忆")}照片" loading="lazy"></button>`).join("")}</div>` : Number(item.imageCount) > 0 ? '<p>照片暂未加载，可关闭后重新打开重试。</p>' : ""}
+                  ${showingLikes && item.imageFileIds?.length ? `<p data-liked-photos="${index}">照片加载中…</p>` : myPhotos(item)}
                   ${memoryDisplayText(item) ? `<section class="my-footprint-text"><p>${escapeHtml(memoryDisplayText(item))}</p></section>` : ""}
                   ${myMemoryFilter !== "liked" && Number.isSafeInteger(received?.[item.id]) ? received[item.id] > 0 ?
                     `<details class="my-received-comments" data-received-for="${escapeHtml(item.id)}"><summary>收到 ${received[item.id]} 条留言</summary>
@@ -2839,7 +2869,7 @@ function renderMyMemoryPanel() {
     </section>
 
     <div class="my-memory-stats" role="group" aria-label="筛选我的记忆">
-      ${[["all", "我的投稿", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["replies", "回复我的", myContributionData.replyCount ?? "—"], ["sent", "我发出的留言", myContributionData.sentCount ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${count}</strong><span>${label}</span></button>`).join("")}
+      ${[["all", "我的投稿", items.length], ["received", "收到的留言", receivedTotal ?? "—"], ["replies", "回复我的", myContributionData.replyCount ?? "—"], ["sent", "我发出的留言", myContributionData.sentCount ?? "—"], ["processing", "审核中", items.filter(i=>["pending","processing"].includes(i.status)).length], ["approved", "已公开", approvedCount], ["lit", "我的点亮", litPointCount], ["liked", "已点赞", likedItems.length]].map(([key,label,count])=>`<button type="button" data-my-filter="${key}" aria-pressed="${myMemoryFilter===key}"><strong>${key === "liked" && likesPending ? "—" : count}</strong><span>${label}</span></button>`).join("")}
     </div>
     <section
       class="my-memory-section" ${sent || replies || myMemoryFilter === "received" ? "hidden" : ""}
@@ -2892,12 +2922,12 @@ function renderMyMemoryPanel() {
           </p>
 
           <h3>
-            ${replies ? "回复我的" : sent ? "我发出的留言" : myMemoryFilter === "received" ? "收到留言的投稿" : "我的足迹"}
+            ${replies ? "回复我的" : sent ? "我发出的留言" : showingLikes ? "已点赞" : myMemoryFilter === "received" ? "收到留言的投稿" : "我的足迹"}
           </h3>
         </div>
 
         <span>
-          ${sent || replies ? "" : `共 ${filteredItems.length} 份`}
+          ${sent || replies || (showingLikes && likesPending) ? "" : `共 ${filteredItems.length} 份`}
         </span>
       </div>
 
@@ -2946,7 +2976,15 @@ function renderMyMemoryPanel() {
       if (shown.length) void markApprovalsRead(shown.map(item => item.id));
     }
   });
-  contentElement.querySelectorAll("[data-my-image]").forEach(button => button.onclick = () => {
+  const photos = contentElement.querySelectorAll("[data-liked-photos]");
+  if (photos.length) resolveMemoryImageUrls(filteredItems).then(rows => {
+    for (const slot of photos) {
+      if (slot.isConnected) slot.outerHTML = myPhotos(rows[slot.dataset.likedPhotos]);
+    }
+  });
+  contentElement.querySelector(".my-footprints").addEventListener("click", event => {
+    const button = event.target.closest("[data-my-image]");
+    if (!button) return;
     let viewer = document.querySelector("#myPhotoDialog");
     if (!viewer) {
       viewer = document.createElement("dialog"); viewer.id = "myPhotoDialog";
@@ -3010,40 +3048,23 @@ async function openMyMemoryPanel() {
       "modal-open"
     );
 
-  contentElement.innerHTML = `
-    <p
-      class="my-memory-loading"
-    >
-      正在读取你的城市记忆……
-    </p>
-  `;
-
-  if (!cloudReady) {
-    contentElement.innerHTML = `
-      <div
-        class="my-memory-empty"
-      >
-        <strong>
-          云端服务尚未连接
-        </strong>
-
-        <p>
-          请稍后刷新页面再试。
-        </p>
-      </div>
-    `;
-
-    return;
-  }
-
-  await Promise.all([loadMyContributions(), loadApprovedMemories()]);
-  await loadPublicMemoryImages();
+  const version = ++myPanelVersion;
+  myLikesStatus = "loading";
+  contentElement.innerHTML = '<p class="my-memory-loading" role="status">正在读取你的城市记忆…</p>';
+  const connected = await ensureCloudConnection();
+  if (version !== myPanelVersion) return;
+  if (connected) {
+    void refreshMyLikes(version);
+    await loadMyContributions();
+    if (version !== myPanelVersion) return;
+  } else myLikesStatus = "error";
 
   if (Object.values(myContributionData?.unreadReceived || {}).some(n => n > 0)) myMemoryFilter = "received";
   renderMyMemoryPanel();
 }
 
 function closeMyMemoryPanel() {
+  myPanelVersion++;
   const panel =
     document.querySelector(
       "#myMemoryPanel"
@@ -3648,12 +3669,12 @@ function showPublicMemoryPost(id, focusComment = "") {
 
 let publicMemoryImagesLoad = null;
 let publicMemoryImagesSource = null;
-async function loadPublicMemoryImages() {
+async function loadPublicMemoryImages(postId = "") {
   const source = approvedMemoriesByPoint;
   if (publicMemoryImagesLoad && publicMemoryImagesSource === source) return publicMemoryImagesLoad;
   const account = publicAccountEpoch;
-  const memories = [...source.values()].flat();
-  publicMemoryImagesSource = source;
+  const memories = postId ? [findPublicMemory(postId)].filter(Boolean) : [...source.values()].flat();
+  if (!postId) publicMemoryImagesSource = source;
   const task = (async () => {
     const resolved = await resolveMemoryImageUrls(memories);
     if (account !== publicAccountEpoch || source !== approvedMemoriesByPoint) return;
@@ -3673,6 +3694,7 @@ async function loadPublicMemoryImages() {
       }
     });
   })();
+  if (postId) return task;
   publicMemoryImagesLoad = task;
   try { await task; } finally {
     if (publicMemoryImagesLoad === task) publicMemoryImagesLoad = null;
@@ -3712,7 +3734,7 @@ async function openPublicMemoryPanel(point, trigger, postId = "") {
     }
   } else if (point && publicArchivePlaces.has(`id:${point.id}`)) showPublicMemoryPlace(`id:${point.id}`);
   else renderPublicMemoryPlaces();
-  void loadPublicMemoryImages();
+  if (loaded) void loadPublicMemoryImages(postId);
 }
 
 function closePublicMemoryPanel() {
@@ -4366,29 +4388,18 @@ function setEvidenceViewer(open, evidenceId = "") {
       "aria-hidden",
       "false"
     );
-    requestAnimationFrame(() => {
-      viewer.classList.add(
-        "is-open"
-      );
-      syncSceneOverlayBody();
-    });
-    viewer.querySelector(
-      "[data-close-evidence-viewer]"
-    )?.focus();
+    // 「文献出处」本身是模态对话框，详情也要进入浏览器顶层。
+    viewer.classList.add("is-open");
+    viewer.showModal();
+    viewer.querySelector(".evidence-viewer__panel").scrollTop = 0;
   } else {
-    viewer.classList.remove(
-      "is-open"
-    );
-    viewer.setAttribute(
-      "aria-hidden",
-      "true"
-    );
-    window.setTimeout(() => {
-      viewer.hidden = true;
-      syncSceneOverlayBody();
-    }, 300);
-    lastEvidenceTrigger?.focus?.();
+    viewer.close();
+    viewer.classList.remove("is-open");
+    viewer.hidden = true;
+    viewer.setAttribute("aria-hidden", "true");
+    lastEvidenceTrigger?.focus({ preventScroll: true });
   }
+  syncSceneOverlayBody();
 }
 
 function setAiWorkflowDrawer(open) {
@@ -4829,6 +4840,12 @@ function bindSceneExperience() {
     }
   );
 
+  const evidenceViewer = document.querySelector("#evidenceViewer");
+  evidenceViewer.addEventListener("keydown", event => event.stopPropagation());
+  evidenceViewer.addEventListener("cancel", event => {
+    event.preventDefault();
+    setEvidenceViewer(false);
+  });
   document
     .querySelectorAll(
       "[data-close-evidence-viewer]"
@@ -4992,14 +5009,6 @@ function bindSceneExperience() {
           ?.hidden
       ) {
         closePublicMemoryPanel();
-      } else if (
-        !document
-          .querySelector(
-            "#evidenceViewer"
-          )
-          ?.hidden
-      ) {
-        setEvidenceViewer(false);
       } else if (
         !document
           .querySelector(
@@ -7729,6 +7738,7 @@ async function init() {
   document.querySelector("#publicMemoryButton").addEventListener("click", event => openPublicMemoryPanel(null, event.currentTarget));
 
   try {
+    const connection = ensureCloudConnection();
     allPoints =
       await loadPoints();
 
@@ -7753,11 +7763,8 @@ async function init() {
       allPoints
     );
 
-    /*
-     * 再连接 CloudBase。
-     */
     mountTuhuiDesk();
-    await initCloudBase();
+    await connection;
 
     /*
      * 如果连接成功，
@@ -7765,7 +7772,8 @@ async function init() {
      */
     if (cloudReady) {
       // Personal notifications should not wait for all pages of the public feed.
-      await Promise.all([loadApprovedMemories(), loadMyContributions()]);
+      const mineOpen = document.querySelector("#myMemoryPanel")?.hidden === false;
+      await Promise.all([loadApprovedMemories(), mineOpen ? null : loadMyContributions()]);
 
       /*
        * 再渲染一次：
@@ -7841,11 +7849,10 @@ window.addEventListener("tuhui:account-changed", async () => {
   rebuildMyContributionPointState([]);
   updateMyMemoryNav();
   const panel = document.querySelector("#myMemoryPanel");
-  if (panel && !panel.hidden) document.querySelector("#myMemoryPanelContent").innerHTML = '<p role="status">正在读取账号中的城市记忆…</p>';
   renderMarkers(allPoints);
-  await loadMyContributions();
+  if (panel && !panel.hidden) await openMyMemoryPanel();
+  else await loadMyContributions();
   renderMarkers(allPoints);
   renderRoute(allPoints);
   renderWalkScene();
-  if (panel && !panel.hidden) renderMyMemoryPanel();
 });

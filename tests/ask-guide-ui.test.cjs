@@ -70,7 +70,23 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  await picker.selectOption('wuhouci');
  const input=page.locator('#aiQuestionInput'),send=page.locator('#aiSendButton'),latest=page.locator('.is-latest-answer');
  assert.equal(await page.locator('#aiSuggestions,#aiToggleSuggestions').count(),0);
- await input.fill('武侯祠攻心联是谁写的？');
+ for (const [question, fact, pageNumber] of [
+   ['清代成都满城和今天的宽窄巷子有什么关系？',/一部分街巷.*驻防城/,/第883—884页/],
+   ['宽窄巷子是满城的一部分吗？',/一部分街巷/,/第37页/],
+   ['满城就是现在的宽窄巷子吗？',/一部分街巷/,/第37页/],
+   ['满城和宽窄巷子有何渊源？',/一部分街巷/,/第37页/],
+   ['宽窄巷子就是少城吗？',/范围比今天的宽窄巷子大得多/,/第29页/],
+   ['武侯祠的攻心联是谁在什么年代写的？',/赵藩.*1902年/,/第299—300页/],
+   ['青羊宫的铜羊有什么来历？',/1723年.*张鹏翮.*1829年/,/第530页/],
+   ['介绍一下大慈寺',/大慈寺/,/历史导读/]
+ ]) {
+   await input.fill(question);await send.click();
+   assert.match(await latest.innerText(),fact);
+   assert.match(await latest.innerText(),pageNumber);
+   if (question.includes('宽窄巷子'))assert.ok(await latest.locator('a:has-text("第37页")').getAttribute('href'));
+ }
+ assert.equal(await page.evaluate(()=>window.__askTest.calls.length),0);
+ await input.fill('武侯祠攻心联是谁写的，有什么政治背景？');
  await input.dispatchEvent('keydown',{key:'Enter',isComposing:true,keyCode:229});
  assert.equal(await page.evaluate(()=>window.__askTest.calls.length),0);
  await send.click();await latest.getByText('武侯祠攻心联由赵藩撰写。',{exact:true}).waitFor();
@@ -86,7 +102,7 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  await page.locator('#aiClearConversation').click();
  assert.equal(await page.locator('#aiPointSelect').inputValue(),'all');
  await page.locator('#aiPointSelect').selectOption('wuhouci');
- await input.fill('武侯祠攻心联是谁写的？');await send.click();
+ await input.fill('武侯祠攻心联是谁写的，有什么政治背景？');await send.click();
  await latest.getByText('武侯祠攻心联由赵藩撰写。',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>window.__askTest.calls.at(-1).pointId),'wuhouci');
  // 有页码时显示页码。
@@ -107,6 +123,10 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
  await latest.getByText('武侯祠攻心联由赵藩撰写。',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>window.__askTest.calls.at(-1).question),'九眼桥名称由来和历史长度是多少？');
  await page.evaluate(()=>window.__askTest.mode='hold');
+ await input.fill('武侯祠攻心联的政治背景是什么？');await send.click();
+ await latest.getByText(/相关记载.*赵藩/).waitFor();
+ await page.evaluate(()=>window.__askTest.pending.shift()({result:{ok:true,answer:'完整回答'}}));
+ await latest.getByText('完整回答').waitFor();
  await input.fill('武侯祠的第一问');await send.click();
  await input.fill('武侯祠的第二问');await send.click();
  await page.locator('#aiPointSelect').selectOption('qingyanggong');

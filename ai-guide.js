@@ -772,7 +772,40 @@
     processNextQueuedQuestion();
   }
 
-  function localEvidenceFallback(question, pointId) {
+  // 只处理已核对的单一问题。指定书名、追问其他细节或复合提问仍交给全库检索。
+  function verifiedPointAnswer(question, pointId) {
+    if (/[《》]/.test(question)) return null;
+    const subject = normalizeDemoQuestionText(question).replace(/^(?:请问|请|能否|可以)?(?:介绍一下|介绍|讲讲|说说)?/, "")
+      .replace(/[吗呢呀啊吧]+$/, "");
+    const q = subject.replace(/成都|清代|清朝|今天|如今|今日|现在|当年|当时|的/g, "");
+    function cited(answer, ...ids) {
+      const sources = ids.map(id => window.TUHUI_EVIDENCE?.byId?.[id]);
+      if (!sources.every(r => r?.title && r.pageLabel)) return null;
+      const refs = sources.map((r, i) => `${i+1}｜${r.title}｜${r.pageLabel}`).join("\n");
+      return {answer: `结论\n${answer}\n\n文献依据\n${refs}`, route: "verified-point"};
+    }
+    if (/宽窄巷子/.test(q) && (/满城|少城/.test(q) || pointId === "mancheng")) {
+      const relation = q.replace(/满城|少城|宽窄巷子|之间|和|与|跟/g, "");
+      if (/^(?:(?:有|是)?(?:什么|怎样|何|啥)?(?:历史)?(?:关系|联系|关联|渊源|区别|不同)|(?:是不是|是否|就是|是)(?:同一个地方|一回事|一部分)?|等同于|属于)$/.test(relation))
+        return cited("今天的宽窄巷子保留了清代成都满城的一部分街巷。满城又称少城，是成都府城西部的八旗驻防城，范围比今天的宽窄巷子大得多。1912年后，满城的城墙逐步拆除。宽巷子、窄巷子和井巷子后来一起改造，形成了今天的街区。",
+          "mancheng_tonglan_p37_01", "mancheng_jiexiang_p29_01", "mancheng_jiexiang_p32_01", "mancheng_jiexiang_p883_884_01");
+    }
+    const authorship = q.replace(/武侯祠|攻心联/g, "");
+    if (q.includes("攻心联") && /谁|作者|撰写者|何时|哪一年|哪年|什么年代|什么时候|时间/.test(authorship) &&
+        !authorship.replace(/作者|撰写者|谁|是|由|在|于|和|哪一年|哪年|年代|时间|何时|什么时候|什么年代|写|撰写|题写|创作/g, ""))
+      return cited("武侯祠的“攻心联”由赵藩于清光绪二十八年（1902年）撰写。", "wuhouci_jiexiang_p299_300_01");
+    if ((q.includes("青羊宫") || pointId === "qingyanggong") && /^(?:青羊宫)?(?:一对|两只|单角|双角)?铜羊(?:有什么来历|来历是什么|来历|由来|有什么由来|是怎么来|怎么来|从哪[里儿]来|何时铸造|是哪年来)$/.test(q))
+      return cited("青羊宫的两只铜羊来历不同。清雍正元年（1723年），张鹏翮从北京购得单角铜羊，赠给青羊宫。双角铜羊则是清道光九年（1829年）在成都铸造的。", "qingyanggong_jiexiang_p530_01", "qingyanggong_tonglan_p39_01");
+
+    const points = typeof allPoints === "undefined" ? [] : allPoints;
+    const name = subject.replace(/的?(?:简介|是什么地方)$/, "");
+    const point = points.find(p => name === "这里" ? p.id === pointId : p.nameModern.split("（")[0] === name);
+    if (point?.quick && /介绍|讲讲|说说|简介|是什么地方/.test(question))
+      return {answer: `据${point.nameModern.split("（")[0]}的历史导读，${point.quick}`, route: "point-guide"};
+    return null;
+  }
+
+  function localEvidenceFallback(question, pointId, preview = false) {
     // 只在本页已载入的历史导读和核验卡中选句，不将其他书的记载归给指定书名。
     const points = typeof allPoints === "undefined" ? [] : allPoints;
     const named = points.find(p => question.includes(p.nameModern.split("（")[0]) || (p.nameAncient?.length > 1 && question.includes(p.nameAncient)));
@@ -783,10 +816,10 @@
     const name = (point?.nameModern || pointQuestions[selected]?.name || "").split("（")[0];
     const title = question.match(/《[^》]+》/)?.[0];
     const scope = "这里可以查成都旧地名、古图和地方文献。请补充想了解的地点或书名，例如“九眼桥最早叫什么？”";
-    if (!selected || selected === "all" || !name) return scope;
-    if (!title && selected === "hongpailou" && /名|起源|来历|由来|为什么叫/.test(question))
+    if (!selected || selected === "all" || !name) return preview ? "" : scope;
+    if (!preview && !title && selected === "hongpailou" && /名|起源|来历|由来|为什么叫/.test(question))
       return findDemoQuestion("hongpailou-boundary").answer;
-    if (!title && selected === "jiuyanqiao") {
+    if (!preview && !title && selected === "jiuyanqiao") {
       if (/古图|图上|九贤桥/.test(question)) return findDemoQuestion("jiuyanqiao-map").answer;
       if (/名字|得名|为什么叫|名称由来/.test(question)) return findDemoQuestion("jiuyanqiao-name").answer;
     }
@@ -800,6 +833,8 @@
     const records = (window.TUHUI_EVIDENCE?.byPoint?.[selected] || [])
       .filter(r => r.pageLabel.startsWith("PDF") && (!title || title === r.title));
     const best = records.map(r => ({r, rank:score(r.proves + r.excerpt)})).sort((a,b) => b.rank-a.rank)[0];
+    // 等待在线答复时只展示核验卡本身明确覆盖的主题，不提前展示仅靠地名命中的导读。
+    if (preview && (!best || new Set(tokens.filter(token => best.r.proves.includes(token))).size < 2)) return "";
     if (best && best.rank >= 2) {
       const r = best.r;
       const fact = r.proves.replace(/^能够(?:证明|支持)/, "").replace(/(?:等记载|的记载|的叙述)。$/, "。")
@@ -904,11 +939,19 @@
         "证据排序中"
       );
 
-      let result;
-      try {
-        result = await callEvidenceQuestion(cleanedQuestion, pointId);
-      } catch (error) {
-        console.info("AI_GUIDE_FALLBACK", error?.code || error?.name);
+      let result = verifiedPointAnswer(cleanedQuestion, pointId);
+      if (!result) {
+        const preview = window.setTimeout(() => {
+          const fact = localEvidenceFallback(cleanedQuestion, pointId, true);
+          if (fact) updateAssistantMessage(assistantArticle, fact.replace("结论\n", "结论\n相关记载（仍在查阅）　"), "查阅中");
+        }, 3000);
+        try {
+          result = await callEvidenceQuestion(cleanedQuestion, pointId);
+        } catch (error) {
+          console.info("AI_GUIDE_FALLBACK", error?.code || error?.name);
+        } finally {
+          window.clearTimeout(preview);
+        }
       }
       // 旧云函数和旧缓存有时只有运行状态和书目，不能将其当作回答。
       const text = typeof result?.answer === "string" ? result.answer.trim() : "";

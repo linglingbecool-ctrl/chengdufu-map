@@ -11,10 +11,10 @@ async function serve(old) {
       const file = decodeURIComponent(new URL(req.url, 'http://local').pathname).slice(1) || 'index.html';
       if (file.includes('..')) return res.writeHead(400).end();
       await new Promise(r => setTimeout(r, 500));
-      let body = old && ['index.html', 'style.css'].includes(file)
-        ? execFileSync('git', ['show', `b8a0c2f:${file}`], { cwd: root })
+      let body = old && ['index.html', 'home.bundle.css', 'home.bundle.js', 'points.json'].includes(file)
+        ? execFileSync('git', ['show', `55cd44a:${file}`], { cwd: root })
         : fs.readFileSync(path.join(root, file));
-      if (file === "index.html" && !old) body = Buffer.from(body.toString().replaceAll('https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261221-desk03/', "./"));
+      if (file === "index.html") body = Buffer.from(body.toString().replaceAll('https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/' + (old ? '20261221-desk03' : '20261222-desk01') + '/', "./"));
       const ext = path.extname(file);
       res.setHeader('Content-Type', {'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.woff':'font/woff'}[ext] || 'application/octet-stream');
       if (['.html','.js','.css','.json'].includes(ext)) {
@@ -44,7 +44,8 @@ async function measure(browser, site, old) {
     await c.send('Network.enable');
     await c.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:256000,uploadThroughput:80000});
     await p.goto(site.url,{waitUntil:'domcontentloaded'});
-    await p.locator('#detailPointSelect').waitFor();
+    await p.locator('[data-pick-map]').click();
+    await p.waitForFunction(()=>document.querySelector('.map-image').naturalWidth>0);
     await p.locator('.map-image').evaluate(img=>img.decode());
     const result = await p.evaluate(()=>({readyMs:Math.round(performance.now()),sdkReady:!!window.cloudbase,markers:document.querySelectorAll('.map-marker').length,source:document.querySelector('.map-image').currentSrc.split('/').pop()}));
     result.scripts = requests.filter(u=>/\.js(?:\?|$)/.test(u)).length;
@@ -56,9 +57,10 @@ async function measure(browser, site, old) {
       assert.equal(result.sdkReady,false,'Map does not wait for CloudBase');
       assert.equal(result.source,'chengdu-map-1440.webp');
       assert(await p.evaluate(()=>!!(window.tuhuiAccount && window.tuhuiPostcards && window.tuhuiComments && window.tuhuiImages && window.TUHUI_EVIDENCE)),'All bundled modules retain their public APIs');
-      await p.locator('#detailPointSelect').selectOption('jiuyanqiao');
-      await p.locator('.official-intro summary').click();
-      assert(await p.locator('.official-intro details > p').first().isVisible());
+      await p.keyboard.press('Escape');
+      await p.locator('[data-point-key="jiuyanqiao"]').click();
+      await p.locator('[data-expand-guide]').click();
+      assert(await p.locator('#guideText [data-sources]').isVisible());
       assert.deepEqual(errors,[]);
     }
     return result;
