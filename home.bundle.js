@@ -1454,7 +1454,7 @@ window.TUHUI_CONFIG = Object.freeze({
 // 版本：2026-08-12-V3-零模型智能整理接入
 // ===============================================
 
-const APP_VERSION = "20261222-desk02";
+const APP_VERSION = "20261223-swallow01";
 // Resolve display assets beside the loaded script, including the static mirror.
 const STATIC_ASSET_BASE = new URL("./", document.currentScript?.src || location.href).href;
 

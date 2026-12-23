@@ -14,7 +14,7 @@ async function serve(old) {
       let body = old && ['index.html', 'home.bundle.css', 'home.bundle.js', 'points.json'].includes(file)
         ? execFileSync('git', ['show', `55cd44a:${file}`], { cwd: root })
         : fs.readFileSync(path.join(root, file));
-      if (file === "index.html") body = Buffer.from(body.toString().replaceAll('https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/' + (old ? '20261221-desk03' : '20261222-desk02') + '/', "./"));
+      if (file === "index.html") body = Buffer.from(body.toString().replaceAll('https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/' + (old ? '20261221-desk03' : '20261223-swallow01') + '/', "./"));
       const ext = path.extname(file);
       res.setHeader('Content-Type', {'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.woff':'font/woff'}[ext] || 'application/octet-stream');
       if (['.html','.js','.css','.json'].includes(ext)) {

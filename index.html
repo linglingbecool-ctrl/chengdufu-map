@@ -30,11 +30,11 @@
     <meta property="og:image" content="https://tuhuichengdu.cn/chengdu-map-original.jpg" />
 
     <!-- Built with scripts/build-home-assets.cjs; CloudBase loads asynchronously. -->
-    <link rel="stylesheet" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261222-desk02/home.bundle.css?v=1f0ca7596150" />
-    <script defer fetchpriority="high" src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261222-desk02/home.bundle.js?v=33d2a5f7a47f"></script>
+    <link rel="stylesheet" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow01/home.bundle.css?v=96daa52b6b07" />
+    <script defer fetchpriority="high" src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow01/home.bundle.js?v=9d77e1ed4b7e"></script>
 
-    <link rel="preload" as="fetch" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261222-desk02/points.json?v=20261222-desk02" crossorigin />
-    <link rel="preload" as="font" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261222-desk02/media/fonts/chengdu-map-kai.woff" type="font/woff" crossorigin />
+    <link rel="preload" as="fetch" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow01/points.json?v=20261223-swallow01" crossorigin />
+    <link rel="preload" as="font" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow01/media/fonts/chengdu-map-kai.woff" type="font/woff" crossorigin />
     <link rel="preconnect" href="https://static.cloudbase.net" crossorigin />
     <link rel="preconnect" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com" crossorigin />
   </head>
@@ -129,10 +129,75 @@
         </div>
       </nav>
 
+      <div class="opening-map" aria-hidden="true">
+        <!-- Decorative tracing of the waterways and city wall in the 1440px scan. -->
+        <svg viewBox="0 0 1440 1229" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <defs>
+            <linearGradient id="riverGold" gradientUnits="userSpaceOnUse" x1="310" y1="300" x2="901" y2="900">
+              <stop stop-color="#d79c43"/><stop offset=".26" stop-color="#fff1b7"/>
+              <stop offset=".54" stop-color="#d39542"/><stop offset=".78" stop-color="#ffe9ad"/><stop offset="1" stop-color="#d89e52"/>
+            </linearGradient>
+            <radialGradient id="lamp">
+              <stop stop-color="#ffd269" stop-opacity=".94"/><stop offset="1" stop-color="#ff9f16" stop-opacity="0"/>
+            </radialGradient>
+            <g id="cityBranches">
+              <path pathLength="1" d="M109 236Q117 250 142 255T184 286Q193 305 215 312C241 319 239 353 298 354S364 356 392 338Q417 321 462 325T525 310Q554 299 594 309C638 317 663 346 698 347C720 348 735 367 769 367Q815 366 824 396Q828 414 845 440C863 467 847 492 865 522C873 535 866 551 895 577Q926 609 910 653C892 696 891 719 899 750S900 844 923 856C963 884 1025 881 1017 937Q1010 1001 1083 987C1141 973 1148 1001 1130 1046Q1119 1073 1144 1102Q1147 1127 1175 1129Q1288 1114 1263 1229"/>
+              <path pathLength="1" d="M96 400C142 401 136 440 179 444C215 447 248 474 250 511C255 579 209 590 239 649C252 664 258 682 267 704S298 730 296 768Q297 811 335 818L382 825C411 827 409 839 453 837C488 839 472 858 526 861C549 865 552 881 589 877C647 876 678 855 719 858C773 843 791 859 837 868Q877 853 920 854"/>
+              <path pathLength="1" d="M313 809C317 848 274 844 272 890C269 927 213 929 165 933S66 911 48 935"/>
+            </g>
+            <g id="gateLight">
+              <circle r="23" fill="url(#lamp)"/><circle r="7.2" stroke="#ffda8c" stroke-width=".9"/>
+              <circle r="3.1" fill="#fff6c6"/>
+            </g>
+          </defs>
+          <path class="rampart" stroke="#fdcf7c" stroke-width="1.3" pathLength="1" d="M543 365C496 360 451 358 353 376C296 387 270 443 277 504L292 573L302 611L321 697L355 787L526 803L543 820L550 841L636 841L634 809L865 811L831 610L818 577L798 444Q787 397 758 390Q673 366 543 365Z"/>
+          <use href="#cityBranches" class="river-halo" stroke-width="5" stroke="#eaa54f"/>
+          <use href="#cityBranches" stroke="url(#riverGold)" stroke-width="1.65"/>
+          <g class="gate-lights">
+            <use href="#gateLight" x="590" y="308"/>
+            <use href="#gateLight" x="236" y="647"/>
+            <use href="#gateLight" x="312" y="811"/>
+            <use href="#gateLight" x="562" y="874"/>
+            <use href="#gateLight" x="911" y="650"/>
+            <use href="#gateLight" x="963" y="878"/>
+          </g>
+        </svg>
+      </div>
+      <!-- A single swallow. The two shoulder joints fold back separately as it dives. -->
+      <div class="swallow" aria-hidden="true">
+        <svg class="wing left-wing" viewBox="-110 -110 220 220">
+          <defs>
+            <linearGradient id="feathers" gradientUnits="userSpaceOnUse" x1="22" y1="40" x2="-31" y2="48">
+              <stop stop-color="#355875"/><stop offset=".4" stop-color="#142d43"/><stop offset=".78" stop-color="#0b1526"/><stop offset="1" stop-color="#070f18"/>
+            </linearGradient>
+            <g id="wing">
+              <path d="M19 4C20 22 17 45 6 64Q-10 91 -49 105C-32 88 -27 72 -24 52Q-22 24 -16 5Z" fill="url(#feathers)"/>
+              <path d="M19 5C20 23 17 46 6 64Q-10 91 -49 105" fill="none" stroke="#ffe5a7" stroke-width="1.4"/>
+              <path d="M15 33Q6 73 -39 99M7 37Q-4 77 -40 99M-3 42Q-10 74 -36 94M-11 41Q-16 68 -30 86" fill="none" stroke="#6384a1" stroke-opacity=".48" stroke-width="1"/>
+              <path d="M15 9C18 16 12 35 4 42Q-8 50 -19 54Q-20 32 -15 12Z" fill="#172d41"/>
+              <path d="M17 8Q19 42 -14 51Q8 43 12 10Z" fill="#436587" opacity=".65"/>
+            </g>
+          </defs>
+          <use href="#wing"/>
+        </svg>
+        <svg class="wing right-wing" viewBox="-110 -110 220 220"><use href="#wing"/></svg>
+        <svg class="swallow-body" viewBox="-110 -110 220 220">
+          <path fill="#06111f" d="M-14 -6Q-45 -4 -104 -25Q-80 -14 -48 -4L-53 0L-47 4Q-76 13 -102 28Q-53 8 -14 6Z"/>
+          <path d="M-99 -23Q-48 -7 -24 -7M-97 26Q-51 8 -28 6" fill="none" stroke="#edcd89" stroke-width="1"/>
+          <path fill="#08131f" d="M-44 0Q-20 -5 -7 -10Q5 -13 21 -9Q32 -14 39 -6L53 -2L39 1Q33 10 20 10Q-4 15 -21 6Z"/>
+          <path fill="#fff6d7" d="M-26 4Q0 11 24 6Q11 18 -26 4"/>
+          <path fill="#ae4832" d="M20 7L38 1Q34 9 20 10Z"/>
+          <path fill="#27405a" d="M-31 0Q-2 -14 21 -7L8 -3Q-7 -3 -31 0"/>
+          <path d="M-21 -5Q-2 -14 21 -9Q32 -14 39 -6L53 -2" fill="none" stroke="#ffe5a7" stroke-width="1.5"/>
+          <circle cx="32" cy="-4" r="1.9" fill="#fff6d7"/>
+        </svg>
+      </div>
+      <div class="bridge-wake" aria-hidden="true">
+        <i></i><i></i><i></i>
+      </div>
       <div class="hero-inner">
-        <h1>
-          舆上·成都
-        </h1>
+        <h1 aria-label="舆上·成都"><span>舆</span><span>上</span><span class="opening-dot">·</span><span>成</span><span>都</span></h1>
+        <img class="opening-seal" src="seal.svg" alt="">
 
         <div class="hero-actions">
           <button type="button" class="btn primary hero-contribute" id="contributeMemoryHeroButton" aria-haspopup="dialog" aria-controls="contributionModal" disabled>个人投稿</button>
@@ -140,6 +205,16 @@
         </div>
       </div>
     </header>
+
+    <script>
+      // Let the desk and cloud connection start behind the cover. Keep shared links direct.
+      if (!location.hash && !new URLSearchParams(location.search).has("mode")) {
+        document.body.classList.add("desk-opening");
+        requestAnimationFrame(() => {
+          setTimeout(() => document.body.classList.replace("desk-opening", "desk-opened"), 3000);
+        });
+      }
+    </script>
 
     <main>
 
@@ -296,11 +371,11 @@
               <div class="map-sheet">
                 <picture>
                 <source media="(max-width: 600px)"
-                  srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261222-desk02/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261222-desk02/media/optimized/chengdu-map-960.webp 960w"
+                  srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow01/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow01/media/optimized/chengdu-map-960.webp 960w"
                   sizes="calc(100vw - 60px)" />
                 <img
                   class="map-image" loading="lazy"
-                  src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261222-desk02/media/optimized/chengdu-map-1440.webp"
+                  src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow01/media/optimized/chengdu-map-1440.webp"
                   width="2400" height="2049" decoding="async"
                   alt="四川大学图书馆馆藏成都府图原图"
                 />
@@ -1045,7 +1120,7 @@
       <div class="walk-scene__layout">
         <div class="walk-map" id="walkMap">
           <div class="walk-map-sheet">
-            <img src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261222-desk02/media/optimized/chengdu-map-1440.webp" srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261222-desk02/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261222-desk02/media/optimized/chengdu-map-960.webp 960w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261222-desk02/media/optimized/chengdu-map-1440.webp 1440w" sizes="(max-width: 600px) 300px, (max-width: 900px) 600px, 900px" alt="成都府古图路线底图" width="2400" height="2049" loading="lazy" decoding="async" />
+            <img src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow01/media/optimized/chengdu-map-1440.webp" srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow01/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow01/media/optimized/chengdu-map-960.webp 960w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow01/media/optimized/chengdu-map-1440.webp 1440w" sizes="(max-width: 600px) 300px, (max-width: 900px) 600px, 900px" alt="成都府古图路线底图" width="2400" height="2049" loading="lazy" decoding="async" />
             <svg class="walk-route-svg" id="walkRouteSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               <polyline id="walkRouteBase" points=""></polyline>
               <polyline id="walkRouteProgress" points=""></polyline>
