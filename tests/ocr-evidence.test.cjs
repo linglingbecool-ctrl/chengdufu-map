@@ -2,14 +2,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('cloud-functions/askEvidenceQuestion/index.js', 'utf8');
-function harness(records, cache = []) {
+function harness(records, cache = [], guides = [], answer) {
   let modelPayload;
   const db = {command:{inc:n=>n},serverDate:()=>new Date(),collection(name){
     let skip=0,limit=1000,id;
     return {orderBy(){return this},skip(n){skip=n;return this},limit(n){limit=n;return this},where(){return this},doc(v){id=v;return this},
       async get(){return {data:name==='source_fragments'?records.slice(skip,skip+limit):cache.filter(x=>!id||x._id===id)}},async set(){},async update(){}};
   }};
-  const ctx = {exports:{},console,Date,require:name=>name==='crypto'?require(name):name==='@cloudbase/node-sdk'?{init:()=>({database:()=>db})}:{PROVIDER_CONFIG:{modelId:'test'},callModel:async messages=>{modelPayload=JSON.parse(messages[1].content);throw new Error('MODEL_BUSY')}}};
+  const ctx = {exports:{},console,Date,require:name=>name==='./guides.json'?guides:name==='./focus'?require('../cloud-functions/askEvidenceQuestion/focus'):name==='crypto'?require(name):name==='@cloudbase/node-sdk'?{init:()=>({database:()=>db})}:{PROVIDER_CONFIG:{modelId:'test'},callModel:async messages=>{modelPayload=JSON.parse(messages[1].content);if(answer)return {content:JSON.stringify(answer)};throw new Error('MODEL_BUSY')}}};
   vm.runInNewContext(source,ctx);return {ctx,main:ctx.exports.main,getPayload:()=>modelPayload};
 }
 (async()=>{
@@ -36,6 +36,31 @@ function harness(records, cache = []) {
   const ocr={_id:'ocr_test',fragment_id:'ocr_test',record_type:'ocr_chunk',source_title:'《成都街巷志》',source_edition:'2010年版',section:'支矶石街',source_sha256:'v1',source_line_start:101,source_line_end:109,excerpt:'支矶石街的名称来自支矶石。',verification_status:'OCR待核，未逐页校勘',evidence_level:'C'};
   records.push(ocr);
   const points=require('../points.json');
+  const guides=require('../cloud-functions/askEvidenceQuestion/guides.json');
+  assert.equal(guides.length,points.length);
+  const bells=[{fragment_id:'bell',point_id:'huaxiba',source_title:'《成都街巷志》',pdf_page_start:1,normalized_summary:'华西坝钟楼的大钟于1924年铸造。'}];
+  const when={question:'华西坝钟楼是哪一年建好的？',pointId:'jiuyanqiao'};
+  for(const answer of [null,
+    {decision:'supported',conclusion:'1924年铸造了大钟。',evidence_basis:[{fragmentId:'bell'}]},
+    {decision:'supported',conclusion:'钟楼于1910年建成。',evidence_basis:[{fragmentId:'guide_huaxiba'}]},
+    {decision:'supported',conclusion:'钟楼于1932年建成。',evidence_basis:[{fragmentId:'guide_huaxiba'}]},
+    {decision:'supported',conclusion:'钟楼于1910年建成。',evidence_basis:[{fragmentId:'fake'}]}]){
+    const result=await harness(bells,[],guides,answer).main(when);
+    assert.equal(result.route,'evidence-summary');
+    assert.match(result.answer,/1926年钟楼落成/);
+    assert(!result.answer.includes('1924'));
+    assert.deepEqual(Array.from(result.evidenceIds),['guide_huaxiba']);
+  }
+  const ready=harness(bells,[],guides,{decision:'supported',conclusion:'华西坝钟楼于1926年落成。',evidence_basis:[null,{fragmentId:'guide_huaxiba'}]});
+  const live=await ready.main(when);
+  assert.equal(live.route,'realtime-model');
+  assert.deepEqual(Array.from(live.evidenceIds),['guide_huaxiba']);
+  const double=await ready.ctx.retrieveEvidence('安顺桥与九眼桥的区别是什么？','mancheng');
+  assert(double.evidence.some(r=>r.pointId==='anshunqiao') && double.evidence.some(r=>r.pointId==='jiuyanqiao'));
+  assert.equal(ready.ctx.inferPointId('人民公园以前叫什么？','jiuyanqiao'),'');
+  assert.equal(ready.ctx.inferPointId('为什么人民公园以前叫这个名字？','jiuyanqiao'),'');
+  assert.equal((await ready.ctx.retrieveEvidence('《成都街巷志》里华西坝钟楼的记载','')).evidence.length,1);
+  assert.equal((await ready.ctx.retrieveEvidence('《未收录书名》里华西坝钟楼的记载','')).evidence.length,0);
   assert.equal(points.length,29);
   const map=harness(points.map(p=>({...ocr,fragment_id:p.id,_id:p.id,section:'',excerpt:p.nameModern})));
   for(const point of points){

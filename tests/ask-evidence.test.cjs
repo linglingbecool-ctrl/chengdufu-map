@@ -6,7 +6,7 @@ const fragment = {fragment_id:'wuhouci_1',point_id:'wuhouci',source_title:'《�
 function harness(code) {
   const query = (data) => ({limit(){return this},orderBy(){return this},skip(){return this},where(){return this},doc(){return this},async get(){return {data}},async set(){},async update(){}});
   const db = {command:{inc:n=>n},serverDate:()=>new Date(),collection:name=>query(name==='source_fragments'?[fragment]:[])};
-  const context = {exports:{}, console:{warn(){}}, Date, require:name=>name==='crypto'?require(name):name==='@cloudbase/node-sdk'?{init:()=>({database:()=>db})}:{PROVIDER_CONFIG:{modelId:'test'},callModel:async()=>{if(code==='partial')return {content:JSON.stringify({decision:'insufficient-evidence',conclusion:'赵藩在1902年写了攻心联，具体月份没有记载。'})};if(code==='invalid')return {content:'not-json'};if(code==='missing-conclusion')return {content:'{"decision":"supported"}'};throw Object.assign(new Error(code),{code})}}};
+  const context = {exports:{}, console:{warn(){}}, Date, require:name=>name==='./guides.json'?[]:name==='./focus'?require('../cloud-functions/askEvidenceQuestion/focus'):name==='crypto'?require(name):name==='@cloudbase/node-sdk'?{init:()=>({database:()=>db})}:{PROVIDER_CONFIG:{modelId:'test'},callModel:async()=>{if(code==='partial')return {content:JSON.stringify({decision:'insufficient-evidence',conclusion:'赵藩在1902年写了攻心联，具体月份没有记载。'})};if(code==='invalid')return {content:'not-json'};if(code==='missing-conclusion')return {content:'{"decision":"supported"}'};throw Object.assign(new Error(code),{code})}}};
   vm.runInNewContext(source,context); return context.exports.main;
 }
 (async()=>{
@@ -65,7 +65,7 @@ function harness(code) {
   // 前端本地回退只引用已有记录，不将网络失败等同于没有史料。
   const ui = fs.readFileSync('ai-guide.js','utf8');
   const start=ui.indexOf('  function localEvidenceFallback('),end=ui.indexOf('  async function sendQuestion(',start);
-  const local={window:{}};vm.runInNewContext(fs.readFileSync('evidence-data.js','utf8'),local);
+  const local={window:{},TuhuiQuestion:require("../cloud-functions/askEvidenceQuestion/focus")};vm.runInNewContext(fs.readFileSync('evidence-data.js','utf8'),local);
   local.pointQuestions={wuhouci:{name:'武侯祠'},jiuyanqiao:{name:'九眼桥'}};
   vm.runInNewContext(ui.slice(start,end),local);
   assert.match(local.localEvidenceFallback('武侯祠攻心联是谁写的','jiuyanqiao'),/《成都街巷志》/);

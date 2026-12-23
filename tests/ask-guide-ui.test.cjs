@@ -82,7 +82,19 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
    ['《成都通览》是怎样记载满城的官街和兵丁胡同的？',/八条.*三十三条.*统计口径/,/第37页/],
    ['万年场在成都哪里？',/双林路/,/历史导读/],
    ['杜甫草堂在《成都府图》上叫什么？',/少陵草堂/,/成都府图/],
-   ['四川大学在古图上有标注吗？',/没有标注/,/四川大学/]
+   ['四川大学在古图上有标注吗？',/没有标注/,/四川大学/],
+   ['为什么说宽窄巷子只是满城的一部分？',/保留.*一部分街巷/,/第37页/],
+   ['满城是什么时候开始修建的？',/1721年动工/,/第28页/],
+   ['老九眼桥是哪年拆掉的？',/1992年拆除/,/第127/],
+   ['九眼桥是谁建的？',/余一龙/,/第126页/],
+   ['武侯祠的攻心联上联是什么？',/能攻心则反侧自消/,/第299/],
+   ['支机石在哪里？',/文化公园/,/历史导读/],
+   ['四川大学和华西医科大学什么时候合并的？',/2000年/,/历史导读/],
+   ['华西坝钟楼是哪一年建好的？',/1926年/,/历史导读/],
+   ['青羊宫的铜羊有什么来历？',/张鹏翮/,/第530页/],
+   ['那单角的是谁送的？',/张鹏翮/,/第530页/],
+   ['介绍一下杜甫草堂',/浣花溪/,/历史导读/],
+   ['这里在古图上叫什么？',/少陵草堂/,/成都府图/]
  ]) {
    await input.fill(question);await send.click();
    assert.match(await latest.innerText(),fact);
@@ -90,6 +102,9 @@ window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('isolat
    if (question.includes('宽窄巷子'))assert.ok(await latest.locator('a:has-text("第37页")').getAttribute('href'));
  }
  assert.equal(await page.evaluate(()=>window.__askTest.calls.length),0);
+ await page.locator('#aiClearConversation').click();
+ await input.fill('这里在古图上叫什么？');await send.click();
+ assert.match(await latest.innerText(),/标的是“武侯祠”/);
  await input.fill('武侯祠攻心联是谁写的，有什么政治背景？');
  await input.dispatchEvent('keydown',{key:'Enter',isComposing:true,keyCode:229});
  assert.equal(await page.evaluate(()=>window.__askTest.calls.length),0);

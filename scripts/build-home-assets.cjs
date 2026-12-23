@@ -5,10 +5,19 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const groups = {
-  'home.bundle.js': ['config.js', 'evidence-data.js', 'analytics.js', 'account.js', 'contribution-images.js', 'postcards.js', 'comments.js', 'script.js', 'ai-guide.js', 'desk.js'],
+  'home.bundle.js': ['config.js', 'evidence-data.js', 'analytics.js', 'account.js', 'contribution-images.js', 'postcards.js', 'comments.js', 'script.js', 'cloud-functions/askEvidenceQuestion/focus.js', 'ai-guide.js', 'desk.js'],
   'home.bundle.css': ['style.css', 'postcards.css', 'comments.css', 'desk.css']
 };
 const check = process.argv.includes('--check');
+// The function runs outside the site root. Package only published guide text,
+// never accept evidence supplied by the visitor.
+const guidePath = path.join(root,'cloud-functions/askEvidenceQuestion/guides.json');
+const guides = require('../points.json').map(({id,nameModern,quick,extended}) =>
+  ({id,name:nameModern.split('（')[0],text:[quick,extended].filter(Boolean).join('\n')}));
+const guideData = JSON.stringify(guides,null,2)+'\n';
+if (check) {
+  if (fs.readFileSync(guidePath,'utf8') !== guideData) throw new Error('Rebuild question guides');
+} else fs.writeFileSync(guidePath,guideData);
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 // The cover paints before the full stylesheet. Resolve its map against the
 // same mirror as the bundle so opening the map reuses the downloaded image.

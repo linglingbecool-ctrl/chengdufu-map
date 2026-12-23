@@ -130,6 +130,7 @@
   let aiApp = null;
   let busy = false;
   let conversation = [];
+  let lastTopic = null;
   const questionQueue = [];
   const MAX_QUEUED_QUESTIONS = 2;
 
@@ -257,7 +258,8 @@
       } else if (section === "文献依据") {
         const source = parseSourceHeader(trimmed);
         if (!source) continue;
-        const book = source.title.match(/《[^》]+》/)?.[0] || (source.title.includes("古图") ? "《成都府图》" : "");
+        const book = source.title.match(/《[^》]+》/)?.[0] || source.title.match(/^[\u3400-\u9fff]{2,12}历史导读(?=｜|$)/)?.[0] ||
+          (source.title.includes("古图") ? "《成都府图》" : "");
         if (!book) continue;
         const page = source.page.startsWith("PDF") ? source.page : "";
         const label = page ? `${book} · ${page}` : book;
@@ -591,6 +593,7 @@
       return;
     }
 
+    if (pointId !== activePointId) lastTopic = null;
     activePointId = pointId;
 
     document
@@ -674,6 +677,35 @@
     ) || null;
   }
 
+  // Resolve a short follow-up at submission time, before the map or queue changes.
+  // Only the subject is carried forward, never a previous generated answer.
+  function contextualQuestion(question, pointId) {
+    const {placesIn, POINT_ALIASES} = TuhuiQuestion;
+    const ids = placesIn(question);
+    if (ids.length > 1) { lastTopic = null; return question; }
+    const detail = question.match(/单角铜羊|双角铜羊|铜羊|钟楼|大钟|攻心联|旧桥|新桥|城墙|花会|塑像|文殊院街/)?.[0];
+    const short = question.replace(/^(?:请问一下|请问|那么|那(?!里|座|条)|所以)+/, "");
+    const refer = /^(?:这里|那里|它|这个地方|该地|这座|这条|那座|那条|何时|哪年|哪一年|谁|由谁|什么时|位于|在哪|以前|原来|后来|当时|为什么|怎么|是|有多|还有|建于|叫什么|单角|双角|上联|下联|原文|全联|旧桥|新桥|钟楼|大钟|铜羊|城墙|最早|前身|在古图)/.test(short);
+    if (ids.length) {
+      lastTopic = {id:ids[0],detail};
+      return question;
+    }
+    if (!refer || /《(?!成都府图)/.test(question) ||
+        (/^(为什么|怎么|谁|何时|哪年|以前|最早)/.test(short) && !TuhuiQuestion.refersToSelection(short))) {
+      lastTopic = null;
+      return question;
+    }
+    const id = lastTopic?.id || pointId;
+    const name = POINT_ALIASES[id]?.[0];
+    if (!name) return question;
+    const subject = detail || (/^(这里|那里|该地|这个地方)/.test(short) ? "" : lastTopic?.detail);
+    let rest = short.replace(/^(?:这里|那里|这个地方|该地|它|这座桥|这座寺庙|这条街)/, "");
+    if (/^(单角|双角)的/.test(rest) && id === "qingyanggong") rest = rest.replace(/^(单角|双角)的/, "$1铜羊");
+    const prefix = subject && !rest.includes(subject) && !/^(单角|双角)/.test(rest) ? subject : "";
+    lastTopic = {id,detail:rest.match(/单角铜羊|双角铜羊/)?.[0] || subject};
+    return name + prefix + rest;
+  }
+
   function queueQuestion(question, pointId = activePointId) {
     const normalized =
       normalizeDemoQuestionText(question);
@@ -692,7 +724,7 @@
         setStatus("请先等待前面的回答，当前问题已保留在输入框", "working");
         return;
       }
-      questionQueue.push({question, pointId});
+      questionQueue.push({question, pointId, query:contextualQuestion(question,pointId)});
     }
 
     elements.input.value = "";
@@ -709,7 +741,7 @@
 
     const next = questionQueue.shift();
     window.setTimeout(
-      () => sendQuestion(next.question, next.pointId),
+      () => sendQuestion(next.question, next.pointId, next.query),
       120
     );
   }
@@ -788,14 +820,23 @@
         /官街|兵丁胡同/.test(subject) &&
         !subject.replace(/成都通览|满城|八旗|官街|兵丁胡同|有多少条|几条|共多少条|如何|怎样|怎么|记载|记述|写|说|和|与|的|是|中|里|有|各|共/g, ""))
       return cited("《成都通览》记满城每旗有一条官街，八旗共八条。书中先写“披甲兵丁小胡同三条”，又记“兵丁胡同共三十三条”。原文未说明两处的统计口径，不能直接按每旗三条推算总数。", "mancheng_tonglan_p37_01");
-    if (/[《》]/.test(question.replace("《成都府图》", ""))) return null;
+    if (/^成都街巷志(?:中|里|上)?(?:说|记载)?满城(?:内|里)?(?:有|共有)?多少条兵丁(?:驻地)?街巷$/.test(subject.replace(/的/g,"")))
+      return cited("《成都街巷志》据《成都满蒙族志》记载，满城有42条兵丁驻地街巷。", "mancheng_jiexiang_p29_01");
+    if (/^(?:这幅|这张)?(?:成都府图|古图)(?:是|绘于|绘制于|画于|制作于|出自)?(?:哪一?年|什么时候|哪个朝代|哪个时期|什么年代|什么时期|哪个年代|哪朝)(?:画|绘制|绘|制作|的|画的|绘制的)?$/.test(subject))
+      return {answer:"据项目档案，这幅《成都府图》绘于清乾隆初年。档案没有标出确切年份。",route:"point-guide"};
+    if (/[《》]/.test(question.replace("《成都府图》", "")) || /通览|街巷志/.test(subject)) return null;
     if (/宽窄巷子/.test(q) && (/满城|少城/.test(q) || pointId === "mancheng")) {
-      const relation = q.replace(/满城|少城|宽窄巷子|之间|和|与|跟/g, "");
+      const relation = q.replace(/^(为什么说|为何说|请解释)|满城|少城|宽窄巷子|之间|和|与|跟|只是|仅是|原本是|曾经是|曾是/g, s => s.endsWith("是") ? "是" : "");
       if (/^(?:(?:有|是)?(?:什么|怎样|何|啥)?(?:历史)?(?:关系|联系|关联|渊源|区别|不同)|(?:是不是|是否|就是|是)(?:同一个地方|一回事|一部分)?|等同于|属于)$/.test(relation))
         return cited("今天的宽窄巷子保留了清代成都满城的一部分街巷。满城又称少城，是成都府城西部的八旗驻防城，范围比今天的宽窄巷子大得多。1912年后，满城的城墙逐步拆除。宽巷子、窄巷子和井巷子后来一起改造，形成了今天的街区。",
           "mancheng_tonglan_p37_01", "mancheng_jiexiang_p29_01", "mancheng_jiexiang_p32_01", "mancheng_jiexiang_p883_884_01");
     }
     const authorship = q.replace(/武侯祠|攻心联/g, "");
+    if (/^(?:武侯祠)?攻心联(?:上联|下联|原文|全文|内容|上下联)(?:是什么|写什么|怎么写|是什么内容)?$/.test(q)) {
+      const first = "能攻心则反侧自消，从古知兵非好战", second = "不审势即宽严皆误，后来治蜀要深思";
+      const answer = q.includes("上联") ? "上联是“"+first+"”。" : /联下联/.test(q) ? "下联是“"+second+"”。" : "“"+first+"；"+second+"。”";
+      return cited(answer,"wuhouci_jiexiang_p299_300_01");
+    }
     if (q.includes("攻心联") && /谁|作者|撰写者|何时|哪一年|哪年|什么年代|什么时候|时间/.test(authorship) &&
         !authorship.replace(/作者|撰写者|谁|是|由|在|于|和|哪一年|哪年|年代|时间|何时|什么时候|什么年代|写|撰写|题写|创作/g, ""))
       return cited("武侯祠的“攻心联”由赵藩于清光绪二十八年（1902年）撰写。", "wuhouci_jiexiang_p299_300_01");
@@ -803,6 +844,33 @@
       return cited("青羊宫的两只铜羊来历不同。清雍正元年（1723年），张鹏翮从北京购得单角铜羊，赠给青羊宫。双角铜羊则是清道光九年（1829年）在成都铸造的。", "qingyanggong_jiexiang_p530_01", "qingyanggong_tonglan_p39_01");
 
     const points = typeof allPoints === "undefined" ? [] : allPoints;
+    // Keep simple date/person questions separate from comparisons and requests for a particular book.
+    const buildQuestion = text => /建|修|开工|动工|落成|竣工|完工/.test(text) &&
+      !text.replace(/谁主持|谁负责|最早|当初|最初|哪一年|哪年|什么年代|什么时候|何时|何人|始建|建造|建成|建好|修建|修筑|建起来|建桥|动工|开工|落成|完工|竣工|多久|用时|花了|用了|多长时间|开始|是|从|由|于|在|谁|建|修/g,"");
+    const bridge = q.replace(/^(?:老|旧)?九眼桥(?:老桥|旧桥)?/,"");
+    if (q !== bridge && buildQuestion(bridge))
+      return cited("明万历二十一年（1593年），四川布政使余一龙主持修建老九眼桥，历时五年建成。桥最初叫洪济桥。","jiuyanqiao_jiexiang_p126_01");
+    if (q !== bridge && bridge.includes("拆") && !bridge.replace(/是|在|于|哪年|哪一年|什么时候|何时|被|拆除|拆掉|拆|了/g,""))
+      return cited("老九眼桥于1992年拆除。1986年通车的新九眼桥位于旧桥上游。","jiuyanqiao_jiexiang_p127_128_01");
+    if (/^(?:满城|少城)/.test(q) && buildQuestion(q.slice(2)) && !/谁|何人/.test(q))
+      return cited("据《成都街巷志》，成都满城于1721年动工，修了二十多年。该书把1718年安排八旗驻防与1721年动工分开记载。《成都通览》则记为康熙五十七年（1718年）所筑。","mancheng_jiexiang_p28_01","mancheng_tonglan_p37_01");
+    if (/^(?:青羊宫)?(?:单角|独角)?铜羊(?:是谁送|由谁赠送|谁送|是谁捐赠|是谁赠送|是谁赠予|是谁买|从哪里来|从哪儿来)(?:给青羊宫|来|青羊宫)?$/.test(q))
+      return cited("单角铜羊是张鹏翮于1723年从北京购得后赠给青羊宫的。","qingyanggong_jiexiang_p530_01");
+    if (/^文殊院街(?:以前|原来|清代|曾经|最早)?(?:叫什么|叫啥|旧名是什么|原名是什么)(?:名字)?$/.test(q))
+      return cited("清代，今天的文殊院街与五岳宫街、酱园公所街连成一条街，总称头福街。","wenshuyuan_jiexiang_p708_709_01");
+    function guided(id, fact, answer) {
+      const point = points.find(p=>p.id===id);
+      return point && fact.test(point.extended) ? {answer:answer+"（据"+point.nameModern.split("（")[0]+"历史导读）",route:"point-guide"} : null;
+    }
+    if (/^(?:华西坝|华西校区|华西协合大学)(?:老)?钟楼/.test(q) &&
+        buildQuestion(q.replace(/^(?:华西坝|华西校区|华西协合大学)(?:老)?钟楼/,"")) && !/谁|何人|多久|多长/.test(q))
+      return guided("huaxiba",/1926年.{0,3}钟楼落成/,"华西坝钟楼于民国十五年（1926年）落成。");
+    if (/^(?:(?:四川大学|川大)(?:跟|和|与)华西医科大学|华西医科大学(?:跟|和|与|并入)(?:四川大学|川大))(?:是|于|在)?(?:什么时候|哪一年|何时|哪年)(?:合并|合校)?$/.test(q))
+      return guided("sichuandaxue",/2000年与华西医科大学合并/,"四川大学和华西医科大学于2000年合并。");
+    if (/^(?:四川大学|川大)(?:最早)?前身(?:是什么|是哪个学校|是哪所学校|有哪些|叫什么)?$/.test(q))
+      return guided("sichuandaxue",/1896年.*四川中西学堂/,"1896年创办的四川中西学堂是四川大学的前身之一。1931年，国立成都大学、国立成都师范大学和公立四川大学合并，成立国立四川大学。");
+    if (/^(?:支机石|支矶石|知机石|支機石|支几石)(?:原石|真石)?(?:在|位于|移到)(?:哪|哪里|哪儿|何处|什么地方)(?:了)?$/.test(q))
+      return guided("zhijishi",/1985年石移文化公园/,"支机石原石于1985年移入成都文化公园，支矶石街口的是复制品。");
     const modern = p => p.nameModern.split("（")[0];
     const lookup = name => points.find(p => name === "这里" ? p.id === pointId : modern(p) === name);
     const mapName = subject.match(/^(.+?)(?:在|于)(?:古图|成都府图)(?:上|中|里)?(?:叫什么(?:名字)?|怎么写|怎么标注|标作什么|有标注|有标出)$/);
@@ -833,34 +901,42 @@
   function localEvidenceFallback(question, pointId, preview = false) {
     // 只在本页已载入的历史导读和核验卡中选句，不将其他书的记载归给指定书名。
     const points = typeof allPoints === "undefined" ? [] : allPoints;
-    const named = points.find(p => question.includes(p.nameModern.split("（")[0]) || (p.nameAncient?.length > 1 && question.includes(p.nameAncient)));
-    const explicit = named?.id || Object.keys(pointQuestions).find(id =>
-      id !== "all" && question.includes(pointQuestions[id].name.replace(/（.*$/, "")));
-    const selected = explicit || (/古图|历史|文献|建于|修建|何时|哪年|什么时候|始建|建成|在哪|哪里|是谁|简介|介绍|来历|年代|沿革|由来|记载|得名|名字|拆除|重建|改名/.test(question) ? pointId : "");
+    const ids = TuhuiQuestion.placesIn(question);
+    const focus = TuhuiQuestion.focusOf(question);
+    const explicit = ids[0];
+    const selected = explicit || (TuhuiQuestion.refersToSelection(question) ? pointId : "");
     const point = points.find(p => p.id === selected);
     const name = (point?.nameModern || pointQuestions[selected]?.name || "").split("（")[0];
-    const title = question.match(/《[^》]+》/)?.[0];
+    const title = question.match(/《[^》]+》/)?.[0] || ["成都通览","成都街巷志"].find(t=>question.includes(t));
+    if (ids.length > 1) {
+      if (preview) return "";
+      const names = ids.map(id=>TuhuiQuestion.POINT_ALIASES[id][0]);
+      if (!title && ids.length === 2 && /区别|不同|分别在哪|各在哪|各有什么特点/.test(question)) {
+        const pair = ids.map(id=>points.find(p=>p.id===id)?.quick?.split("。")[0]);
+        if (pair.every(Boolean)) return "据两处历史导读，"+pair.join("。")+"。";
+      }
+      return "目前还不能从同一条记载中确认"+names.join("和")+"之间的关系。可以分别查证它们的旧称或年代。";
+    }
     const scope = "这里可以查成都旧地名、古图和地方文献。请补充想了解的地点或书名，例如“九眼桥最早叫什么？”";
     if (!selected || selected === "all" || !name) return preview ? "" : scope;
-    if (!preview && !title && selected === "hongpailou" && /名|起源|来历|由来|为什么叫/.test(question))
+    if (!preview && !title && selected === "hongpailou" && /得名|起源|来历|由来|为什么叫/.test(question))
       return findDemoQuestion("hongpailou-boundary").answer;
     if (!preview && !title && selected === "jiuyanqiao") {
-      if (/古图|图上|九贤桥/.test(question)) return findDemoQuestion("jiuyanqiao-map").answer;
-      if (/名字|得名|为什么叫|名称由来/.test(question)) return findDemoQuestion("jiuyanqiao-name").answer;
+      if (/古图|图上|九贤桥/.test(question) && /名字|叫什么|标注|标为|标作|怎么写|同一座/.test(question)) return findDemoQuestion("jiuyanqiao-map").answer;
+      if (/名字|得名|为什么叫|名称由来/.test(question) && !/多长|多少|谁|长度|宽度/.test(question)) return findDemoQuestion("jiuyanqiao-name").answer;
     }
     const topic = question.replace(name, "").replace(title || "", "")
       .replace(/请问|介绍一下|介绍|讲讲|这里|这个|一下|历史|记载|什么|怎么/g, " ");
     const tokens = topic.match(/[\u3400-\u9fff0-9]{2,}/g)?.flatMap(part =>
       Array.from({length: part.length - 1}, (_, i) => part.slice(i, i + 2))) || [];
-    const when = /何时|哪年|年代|什么时候|多久|时间/.test(question);
-    const score = line => tokens.filter(token => line.includes(token)).length * 2 +
-      (when && /年|世纪/.test(line) ? 1 : 0) + (/在哪|哪里|位置/.test(topic) && /位于|地处|坐落/.test(line) ? 2 : 0);
+    const score = line => focus.accepts(line) ? focus.score(line)*2 +
+      tokens.filter(token=>line.includes(token)).length*2 : -1;
     const records = (window.TUHUI_EVIDENCE?.byPoint?.[selected] || [])
-      .filter(r => r.pageLabel.startsWith("PDF") && (!title || title === r.title));
-    const best = records.map(r => ({r, rank:score(r.proves + r.excerpt)})).sort((a,b) => b.rank-a.rank)[0];
+      .filter(r => r.pageLabel.startsWith("PDF") && (!title || title === r.title || "《"+title+"》" === r.title));
+    const best = records.map(r => ({r, rank:score(r.proves)})).sort((a,b) => b.rank-a.rank)[0];
     // 等待在线答复时只展示核验卡本身明确覆盖的主题，不提前展示仅靠地名命中的导读。
     if (preview && (!best || new Set(tokens.filter(token => best.r.proves.includes(token))).size < 2)) return "";
-    if (best && best.rank >= 2) {
+    if (best && best.rank >= 2 && !/街巷结构|等记载|之间的关系/.test(best.r.proves.replace(/形制等记载/,"形制"))) {
       const r = best.r;
       const fact = r.proves.replace(/^能够(?:证明|支持)/, "").replace(/(?:等记载|的记载|的叙述)。$/, "。")
         .replace(/^1902年赵藩撰写“攻心联”.*$/, "武侯祠的“攻心联”是赵藩在1902年写的。");
@@ -868,13 +944,14 @@
     }
     if (title) return `目前还不能根据${title}确认${name}的这一细节。可以补充章节或旧地名，进一步查找。`;
     if (!point?.quick) return scope;
-    const sentences = (point.extended || "").split(/(?<=[。！？])|\n/).map(s=>s.trim()).filter(Boolean);
+    const sentences = [point.quick,point.extended].filter(Boolean).join("\n").split(/(?<=[。！？])|\n/).map(s=>s.trim()).filter(Boolean);
     const related = sentences.sort((a,b) => score(b)-score(a))[0];
-    const reply = related && score(related) >= 2 ? related : point.quick;
-    return `据${name}的历史导读，${reply}`;
+    if (related && score(related) >= 2) return `据${name}的历史导读，${related}`;
+    if (/简介|介绍|讲讲|说说|概况|沿革|历史$/.test(question)) return `据${name}的历史导读，${point.quick}`;
+    return `目前查到的${name}资料还不能确认这一点。可以补充具体的年代、旧称或书名。`;
   }
 
-  async function sendQuestion(question, pointId = activePointId) {
+  async function sendQuestion(question, pointId = activePointId, queuedQuery) {
     const cleanedQuestion =
       String(question || "").trim();
 
@@ -887,10 +964,8 @@
       return;
     }
 
-    const matchedDemo =
-      findDemoQuestionByText(
-        cleanedQuestion
-      );
+    const query = queuedQuery || contextualQuestion(cleanedQuestion,pointId);
+    const matchedDemo = findDemoQuestionByText(query);
 
     if (matchedDemo) {
       const draft = elements.input.value.trim() === cleanedQuestion ? "" : elements.input.value;
@@ -964,14 +1039,14 @@
         "证据排序中"
       );
 
-      let result = verifiedPointAnswer(cleanedQuestion, pointId);
+      let result = verifiedPointAnswer(query, pointId);
       if (!result) {
         const preview = window.setTimeout(() => {
-          const fact = localEvidenceFallback(cleanedQuestion, pointId, true);
+          const fact = localEvidenceFallback(query, pointId, true);
           if (fact) updateAssistantMessage(assistantArticle, fact.replace("结论\n", "结论\n相关记载（仍在查阅）　"), "查阅中");
         }, 3000);
         try {
-          result = await callEvidenceQuestion(cleanedQuestion, pointId);
+          result = await callEvidenceQuestion(query, pointId);
         } catch (error) {
           console.info("AI_GUIDE_FALLBACK", error?.code || error?.name);
         } finally {
@@ -983,7 +1058,10 @@
       const conclusion = text.split(/\n文献依据/)[0].replace(/^结论\s*/, "").trim();
       const local = !conclusion || result.route === "raw-evidence" ||
         /未完成文字生成|当前仅返回馆藏|不生成综合结论|暂时无法生成|^检索到相关材料 \d+ 条/.test(conclusion);
-      const answer = local ? localEvidenceFallback(cleanedQuestion, pointId) : text;
+      // If the service only found a weak excerpt, prefer a directly applicable guide sentence.
+      const fallback = local || result?.route === "evidence-summary" && !result.evidenceCount
+        ? localEvidenceFallback(query,pointId) : "";
+      const answer = fallback || text;
       conversation.push({id: createId("msg"), role: "assistant", content: answer});
       updateAssistantMessage(assistantArticle, answer, "回答完成",
         local || result.route === "evidence-summary" || !Array.isArray(result.evidenceSources) ? [] : result.evidenceSources);
@@ -1011,6 +1089,7 @@
   function clearConversation() {
     if (busy) { setStatus("请等待当前回答后再开启新对话", "working"); return; }
     conversation = [];
+    lastTopic = null;
     questionQueue.length = 0;
 
     sessionStorage.removeItem(
@@ -1126,6 +1205,8 @@
         }
       }
     );
+
+    window.addEventListener("tuhui:account-changed", () => { lastTopic = null; });
 
     elements.clearButton.addEventListener(
       "click",
