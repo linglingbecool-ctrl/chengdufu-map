@@ -24,7 +24,7 @@ const db = {
   }
 };
 function load(path, uid, isAnonymous=true) {
-  const context={exports:{},console:{error(){}},require:name=>name==='@cloudbase/node-sdk'?{init:()=>({database:()=>db,auth:()=>({getUserInfo:()=>uid?{uid,isAnonymous}:{}})})}:require(name)};
+  const context={exports:{},Buffer,console:{error(){}},require:name=>name==='@cloudbase/node-sdk'?{init:()=>({database:()=>db,auth:()=>({getUserInfo:()=>uid?{uid,isAnonymous}:{}})})}:require(name)};
   vm.runInNewContext(fs.readFileSync(path,'utf8'),context);return context.exports.main;
 }
 (async()=>{
@@ -60,6 +60,35 @@ function load(path, uid, isAnonymous=true) {
   assert.equal((await setAccount({memoryId:'memory-a',liked:true})).likeCount,1);
   assert.equal((await setAccount({memoryId:'memory-a',liked:false})).likeCount,0);
   assert.equal((await readA({})).memories[0].likedByMe,false);
+  // Compare old and batched readers, including moderation and a vote past page one.
+  for(let i=0;i<305;i++){
+    const id='post'+String(i).padStart(3,'0');
+    state.contributions[id]={...publicMemory,_id:id};
+  }
+  state.contributions.post003.status='pending';
+  state.contributions.post004.consentToPublish=false;
+  state.contributions.post005.rightsConfirmed=false;
+  await a({memoryId:'post202',liked:true});
+  async function pages(batchPages){
+    const items=[],sizes=[];
+    let cursor='';
+    do{
+      const page=await readAccount({cursor,batchPages,limit:100});
+      assert(page.ok);assert(sizes.length<6);
+      sizes.push(page.count);items.push(...page.memories);cursor=page.nextCursor;
+    }while(cursor);
+    return {items,sizes};
+  }
+  const legacy=await pages(false),batched=await pages(true);
+  assert.deepEqual(legacy.sizes,[100,100,100,3]);
+  assert.deepEqual(batched.sizes,[300,3]);
+  assert.deepEqual(batched.items,legacy.items);
+  assert(batched.items.find(m=>m.id==='post202').likedByMe);
+  assert.equal((await readAccount({batchPages:true,limit:5})).count,5);
+  for(const post of Object.values(state.contributions))post.originalContent='成都'.repeat(300);
+  const large=await pages(true);
+  assert(large.sizes[0]<300);
+  assert.deepEqual(large.items,(await pages(false)).items);
   const script=fs.readFileSync('script.js','utf8');
   const helpers=script.slice(script.indexOf('function memoryLikeCount('),script.indexOf('async function setPublicMemoryLike('));
   const context=vm.createContext({});vm.runInContext(helpers,context);

@@ -347,11 +347,40 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
      bindEditor();wireApprovals(pane);syncStyle();
    }
 
- let coverObserver;
+ const firstCovers=6, warmedCovers=new Map();
+ const count=m=>m.imageFileIds?.length||Number(m.imageCount)||0;
+ const publicList=()=>sortPublicMemories([...approvedMemoriesByPoint.values()].flat());
+ const coverUrl=src=>memoryPreviewUrl(src,matchMedia('(max-width: 500px)').matches?320:480);
+ const resolveCovers=items=>resolveMemoryImageUrls(items.map(m=>({
+   imageFileIds:m.imageFileIds?.slice(0,1),imageUrls:m.imageUrls
+ })));
+ let coverObserver,warming;
+ // Use only the first six thumbnails from the fully approved, sorted feed.
+ // A click during signing joins that request. Never prefetch an original.
+ async function warmAlbum(){
+   const net=navigator.connection;
+   if(tab!=='write'||location.hash||document.hidden||net?.saveData||/2g/.test(net?.effectiveType))return;
+   const epoch=publicReadEpoch;
+   const task=resolveCovers(publicList().filter(count).slice(0,firstCovers));
+   warming=task;
+   try{
+     const covers=await task;
+     if(epoch!==publicReadEpoch||tab!=='write'||document.hidden)return;
+     for(const cover of covers){
+       const src=cover.imageUrls?.[0];
+       if(!src)continue;
+       const url=coverUrl(src);
+       if(url===src||warmedCovers.has(url))continue;
+       const img=new Image();
+       img.decoding='async';
+       img.src=url;
+       warmedCovers.set(url,img);
+     }
+   }finally{if(warming===task)warming=null}
+ }
  function showAlbum(){
    coverObserver?.disconnect();
-   const all=sortPublicMemories([...approvedMemoriesByPoint.values()].flat());
-   const count=m=>m.imageFileIds?.length||Number(m.imageCount)||0;
+   const all=publicList();
    let list=all.filter(m=>allPublic||m.pointId===point.id);
    if(albumMode==='photos')list.sort((a,b)=>Number(!!count(b))-Number(!!count(a)));
    if(albumMode==='text')list=list.filter(m=>!count(m));
@@ -374,31 +403,32 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
    // Request only cover URLs here. The other photos belong to the opened post.
    async function loadCovers(slots){
      if(!slots.length)return;
-     const covers=await resolveMemoryImageUrls(slots.map(slot=>{
-       const m=list[slot.dataset.cover];
-       return {imageFileIds:m.imageFileIds?.slice(0,1),imageUrls:m.imageUrls};
-     }));
+     if(warming)await warming;
+     if(!slots[0].isConnected)return;
+     const covers=await resolveCovers(slots.map(slot=>list[slot.dataset.cover]));
      slots.forEach((slot,i)=>{
        if(!slot.isConnected)return;
        const src=covers[i].imageUrls?.[0];
        if(!src){slot.textContent='照片暂未加载';return}
-       const img=new Image();
+       const url=coverUrl(src),ready=warmedCovers.get(url);
+       warmedCovers.delete(url);
+       const img=ready&&(!ready.complete||ready.naturalWidth)?ready:new Image();
        img.alt=slot.parentNode.querySelector('.album-place').textContent+'投稿照片';
        img.dataset.memoryOriginal=src;
-       img.src=memoryPreviewUrl(src,matchMedia('(max-width: 500px)').matches?320:480);
+       if(!img.src)img.src=url;
        slot.replaceWith(img);
      });
    }
    const slots=[...pane.querySelectorAll('[data-cover]')];
    if(!slots.length)return;
    if(!window.IntersectionObserver){void loadCovers(slots);return}
-   void loadCovers(slots.slice(0,6));
+   void loadCovers(slots.slice(0,firstCovers));
    coverObserver=new IntersectionObserver((entries,observer)=>{
      const near=entries.filter(e=>e.isIntersecting).map(e=>e.target);
      near.forEach(slot=>observer.unobserve(slot));
      void loadCovers(near);
    },{root:pane,rootMargin:'160px 0px'});
-   slots.slice(6).forEach(slot=>coverObserver.observe(slot));
+   slots.slice(firstCovers).forEach(slot=>coverObserver.observe(slot));
  }
  function syncLikes(){
    if(tab!=='public')return;
@@ -534,9 +564,10 @@ const svg = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
      $('#aiAskForm').requestSubmit();
    }
  });
- window.tuhuiDesk={open,syncLikes,returnToEditor};
+ window.tuhuiDesk={open,syncLikes,returnToEditor,warmAlbum};
  window.addEventListener('tuhui:identity',identity);
  window.addEventListener('tuhui:account-changed',()=>{
+   warmedCovers.clear();warming=null;
    identity();editing=null;
    if(!window.tuhuiAccount.signedIn()){
      drafts.forEach(d=>d.photos.forEach(url=>URL.revokeObjectURL(url)));

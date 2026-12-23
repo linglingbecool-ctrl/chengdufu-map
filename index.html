@@ -30,16 +30,197 @@
     <meta property="og:image" content="https://tuhuichengdu.cn/chengdu-map-original.jpg" />
 
     <!-- Built with scripts/build-home-assets.cjs; CloudBase loads asynchronously. -->
-    <link rel="stylesheet" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow02/home.bundle.css?v=29ade1f92a45" />
-    <script defer fetchpriority="high" src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow02/home.bundle.js?v=f596feddbb67"></script>
+    <link rel="preload" as="style" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/home.bundle.css?v=e0081cc9bd9b" />
+    <script defer fetchpriority="high" src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/home.bundle.js?v=5c45be82811e"></script>
 
-    <link rel="preload" as="fetch" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow02/points.json?v=20261223-swallow02" crossorigin />
-    <link rel="preload" as="font" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow02/media/fonts/chengdu-map-kai.woff" type="font/woff" crossorigin />
-    <link rel="preconnect" href="https://static.cloudbase.net" crossorigin />
+    <link rel="preload" as="fetch" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/points.json?v=20261223-speed02" crossorigin />
+    <link rel="preload" as="font" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/media/fonts/chengdu-map-kai.woff" type="font/woff" crossorigin />
+    <link rel="preload" as="script" href="https://static.cloudbase.net/cloudbase-js-sdk/3.7.1/cloudbase.full.js" />
     <link rel="preconnect" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com" crossorigin />
+    <style id="opening-css">
+#top { --map-background:url("https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/media/optimized/chengdu-map-960.webp"); }
+@media (min-width:601px) { #top { --map-background:url("https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/media/optimized/chengdu-map-1440.webp"); } }
+@media (scripting:enabled){
+ body.desk-loading:not(.desk-opening):before{content:"舆上 · 成都";position:fixed;inset:0;z-index:11000;display:grid;place-items:center;background:#f4ead6;color:#355f57;font:bold 26px "Songti SC",serif;animation:desk-fallback 0s 8s forwards}
+ @keyframes desk-fallback{to{visibility:hidden}}
+}
+/* Opening only. Keep the title, map and original controls intact for fallback. */
+.opening-map,.opening-seal,.swallow,.bridge-wake{display:none}
+body.desk-opening{margin:0;overflow:hidden}
+.desk-opening #top,.desk-opening #top *{box-sizing:border-box}
+.desk-opening #top .hero-inner{position:relative;z-index:1}
+.desk-opening>main,.desk-opening>.site-footer{display:none}
+.desk-opening #desk{visibility:hidden}
+.desk-opening #top{display:grid}
+:is(.desk-opening,.rail-layout.desk-opened) #top{
+ position:fixed;inset:0;z-index:11000;padding:0;border:0;grid-template-rows:1fr;
+ place-items:center;background:radial-gradient(ellipse at 50% 47%,#173436,#091e21);
+ overflow:hidden;
+}
+:is(.desk-opening,.rail-layout.desk-opened) #top :is(.topbar,.hero-actions),
+:is(.desk-opening,.rail-layout.desk-opened) #top::before,
+:is(.desk-opening,.rail-layout.desk-opened) #top::after{display:none}
+:is(.desk-opening,.rail-layout.desk-opened) #top .opening-map{
+ display:block;position:absolute;left:50%;top:50%;
+ width:max(127vw,126vh);aspect-ratio:1440/1229;
+ transform:translate(-40%,-49%);
+ background:var(--map-background) no-repeat center/100% 100%;
+}
+#top{--unit-y:1vh}
+@supports (height:100dvh){#top{--unit-y:1dvh}}
+/* Keep linework aligned with the scan, including when the viewport rotates. */
+.opening-map::before,.opening-map::after{content:"";position:absolute;inset:0}
+.opening-map::before{
+ background:radial-gradient(ellipse 29% 21% at 40% 49%,#0c1c21cc 0%,#112225b8 40%,transparent 90%),
+ radial-gradient(ellipse 45% 45% at 40% 49%,#59675c 7%,#a68e6f 50%,#1c4347 82%,#0a2329 100%);
+ mix-blend-mode:multiply;
+}
+.opening-map::after{
+ background:radial-gradient(ellipse 46% 44% at 40% 49%,transparent 36%,#07262a40 64%,#041a20d4);
+}
+.opening-map svg{position:absolute;inset:0;width:100%;height:100%;z-index:1;mask-image:linear-gradient(90deg,transparent 8%,#000 17% 82%,transparent)}
+.opening-map .river-halo{opacity:.16}
+.opening-map .rampart{opacity:.49}
+:is(.desk-opening,.rail-layout.desk-opened) #top .hero-inner{
+ margin:0;padding:0;display:flex;align-items:center;width:fit-content;max-width:none;
+ font-size:min(9.85vw,20vh);
+}
+:is(.desk-opening,.rail-layout.desk-opened) #top h1{
+ display:flex;align-items:center;margin:0;letter-spacing:0;font-size:1em;line-height:1;color:transparent;
+ white-space:nowrap;text-shadow:none;
+}
+:is(.desk-opening,.rail-layout.desk-opened) #top h1 span{
+ position:relative;width:1em;height:1.05em;flex:none;
+}
+:is(.desk-opening,.rail-layout.desk-opened) #top h1 svg{
+ position:absolute;inset:0;width:100%;height:100%;fill:#fff3d6;
+ filter:drop-shadow(0 .025em .065em #06100ed9);
+}
+:is(.desk-opening,.rail-layout.desk-opened) #top h1 .opening-dot{
+ width:.238em;
+}
+:is(.desk-opening,.rail-layout.desk-opened) #top h1 .opening-dot::before{
+ content:"";position:absolute;inset:0;margin:auto;width:.09em;height:.09em;background:#ffd78d;border-radius:50%;
+}
+:is(.desk-opening,.rail-layout.desk-opened) .opening-seal{
+ display:block;position:absolute;left:100%;bottom:8%;width:.28em;height:.28em;
+ transform:rotate(-5deg);box-shadow:0 3px 12px #031d1f88;border-radius:7%;filter:brightness(1.24) saturate(1.12);
+}
+@media(max-aspect-ratio:4/5){
+ :is(.desk-opening,.rail-layout.desk-opened) #top .opening-map{
+   width:min(191vw,140vh);
+   mask-image:linear-gradient(transparent,#000 12% 88%,transparent);
+ }
+ .opening-map svg{mask-image:linear-gradient(90deg,#000 29%,transparent 38% 42%,#000 51%)}
+ .opening-map::before{
+   background:radial-gradient(ellipse 14% 39% at 40% 49%,#102325df 4%,#132322bd 49%,transparent 95%),
+     radial-gradient(ellipse 37% 49% at 43% 49%,#616f62,#c59f70 54%,#40564e 79%,#0c2529);
+ }
+ .opening-map::after{opacity:.56}
+ :is(.desk-opening,.rail-layout.desk-opened) #top .hero-inner{font-size:min(24vw,12.3 * var(--unit-y))}
+ :is(.desk-opening,.rail-layout.desk-opened) #top h1{flex-direction:column}
+ :is(.desk-opening,.rail-layout.desk-opened) #top h1 .opening-dot{width:1em;height:.55em}
+ :is(.desk-opening,.rail-layout.desk-opened) .opening-seal{left:auto;right:106%;bottom:0;width:.35em;height:.35em}
+}
+@media(prefers-reduced-motion:no-preference){
+ /* The last stop places 九贤桥 (963,878 on the 1440×1229 scan) at 77vw,76.5vh. */
+ .opening-map{animation:map-settle 2.04s both;transform-origin:40% 49%}
+ @keyframes map-settle{
+   from{transform:translate(-40%,-49%) scale(1.056);animation-timing-function:ease-out}
+   41%{transform:translate(-40%,-49%) scale(1);animation-timing-function:cubic-bezier(.42,0,.29,1)}
+   to{transform:translate(calc(-66.875% + 27vw),calc(-71.44% + 26.5 * var(--unit-y))) scale(1)}
+ }
+ .opening-map svg{animation:river-light 2s both}
+ @keyframes river-light{from{opacity:.16}57%{opacity:1}to{opacity:.69}}
+ .desk-opening .swallow{
+   display:block;position:absolute;top:0;left:0;z-index:3;pointer-events:none;
+   width:min(31vh,24vw);aspect-ratio:1;translate:-50% -50%;perspective:700px;
+   animation:swallow-dive 2.04s linear both;
+ }
+ .swallow::before{
+   content:"";position:absolute;inset:-18%;
+   background:radial-gradient(ellipse,#f3e2b440,transparent 68%);
+ }
+ .swallow svg{position:absolute;inset:0;width:100%;height:100%}
+ .swallow .wing{animation:beat .37s ease-in-out 4 both,fold .49s 1.55s cubic-bezier(.46,0,.63,.78) forwards}
+ .swallow .left-wing{scale:1 -1}
+ .swallow .right-wing{animation-delay:.03s,1.52s}
+ @keyframes beat{
+   0%,100%{transform:rotateZ(0deg) rotateX(9deg)}
+   36%{transform:rotateZ(12deg) rotateX(58deg)}
+   78%{transform:rotateZ(-3deg) rotateX(-25deg)}
+ }
+ @keyframes fold{from{transform:rotateZ(0deg) rotateX(9deg)}to{transform:rotateZ(54deg) rotateX(59deg)}}
+ @keyframes swallow-dive{
+   0%{transform:translate3d(-20vw,calc(42 * var(--unit-y)),0) rotate(-23deg) scale(1.2)}
+   20%{transform:translate3d(11vw,calc(24 * var(--unit-y)),0) rotate(var(--rise,-17deg)) scale(1.05)}
+   32%{transform:translate3d(30vw,calc(16.5 * var(--unit-y)),0) rotate(-8deg) scale(.93)}
+   43%{transform:translate3d(47vw,calc(14.6 * var(--unit-y)),0) rotate(0deg) scale(.85)}
+   55%{transform:translate3d(64vw,calc(17 * var(--unit-y)),0) rotate(13deg) scale(.8)}
+   65%{transform:translate3d(76vw,calc(24 * var(--unit-y)),0) rotate(var(--turn,30deg)) scale(.75)}
+   74%{transform:translate3d(83vw,calc(34 * var(--unit-y)),0) rotate(var(--bank,57deg)) scale(.73)}
+   81%{transform:translate3d(85vw,calc(44 * var(--unit-y)),0) rotate(85deg) scale(.69)}
+   88%{transform:translate3d(84vw,calc(55 * var(--unit-y)),0) rotate(var(--dive,108deg)) scale(.57)}
+   95%{transform:translate3d(80.6vw,calc(67 * var(--unit-y)),0) rotate(var(--dive,119deg)) scale(.36)}
+   100%{transform:translate3d(77vw,calc(76.5 * var(--unit-y)),0) rotate(var(--dive,120deg)) scale(0)}
+ }
+ @media(max-aspect-ratio:4/5){
+   .desk-opening .swallow{width:min(45vw,21 * var(--unit-y));--rise:-34deg;--turn:48deg;--bank:75deg;--dive:101deg}
+ }
+ /* Independent rings. Only opacity and transforms change during flight and impact. */
+ :is(.desk-opening,.rail-layout.desk-opened) .bridge-wake{
+   display:block;pointer-events:none;position:absolute;z-index:2;
+   width:min(86vw,58vh);aspect-ratio:1.9;left:77vw;top:calc(76.5 * var(--unit-y));transform:translate(-50%,-50%);
+ }
+ .bridge-wake::before,.bridge-wake i,.bridge-wake i::after{
+   content:"";position:absolute;inset:0;border-radius:50%;
+ }
+ .bridge-wake::before{
+   background:radial-gradient(ellipse,#fffde5 0%,#fff1bbce 6%,#ffcb7466 25%,transparent 68%);
+   animation:splash-light .76s 1.98s ease-out both;
+ }
+ .bridge-wake i{
+   border:1.5px solid #ffe4a1;border-bottom-color:#fffbe6;border-top-color:#fbce7b77;
+   box-shadow:0 2px 4px #143239bb,0 -1px 6px #fff8c6,inset 0 -2px 9px #ffd18688,inset 0 4px 6px #08222270;
+   animation:surface-wave 1.22s 2.01s cubic-bezier(.15,.49,.32,1) both;
+ }
+ .bridge-wake i::after{inset:6% 5%;border:2px solid transparent;border-top-color:#ffe8b966;border-bottom-color:#fff2c79e}
+ .bridge-wake i:nth-child(2){animation-delay:2.16s;inset:8%}
+ .bridge-wake i:nth-child(3){animation-delay:2.33s;inset:15%}
+ @keyframes surface-wave{
+   from{transform:scale(.02);opacity:0}
+   14%{opacity:1}
+   to{transform:scale(1);opacity:0}
+ }
+ @keyframes splash-light{
+   0%{transform:scale(.02);opacity:0}
+   13%{opacity:1}
+   100%{transform:scale(.9);opacity:0}
+ }
+ :is(.desk-opening,.rail-layout.desk-opened) #top h1 span{animation:print-ink .55s ease-out both}
+ :is(.desk-opening,.rail-layout.desk-opened) #top h1 span:nth-child(2){animation-delay:.07s}
+ :is(.desk-opening,.rail-layout.desk-opened) #top h1 span:nth-child(3){animation-delay:.12s}
+ :is(.desk-opening,.rail-layout.desk-opened) #top h1 span:nth-child(4){animation-delay:.16s}
+ :is(.desk-opening,.rail-layout.desk-opened) #top h1 span:nth-child(5){animation-delay:.23s}
+ @keyframes print-ink{from{opacity:0;transform:translateY(.09em) scale(1.09)}to{opacity:1;transform:none}}
+ .opening-seal{animation:press-seal .34s .85s cubic-bezier(.2,.68,.29,1.3) both}
+ @keyframes press-seal{from{scale:1.35;opacity:0}to{scale:1;opacity:1}}
+ .rail-layout.desk-opened #top{
+   display:grid;animation:desk-slide-up .62s cubic-bezier(.65,0,.25,1) forwards;
+ }
+ @keyframes desk-slide-up{
+   to{transform:translateY(-100%);visibility:hidden;display:none}
+ }
+}
+</style>
   </head>
 
   <body class="desk-loading">
+    <script>
+      if (!location.hash && !new URLSearchParams(location.search).has("mode")) {
+        document.body.classList.add("desk-opening");
+      }
+    </script>
     <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden"><defs>
 <symbol id="object-map-pin" viewBox="0 0 72 68">
  <path fill="#39776a" d="m9 25 16-6-2 39-19 7Z"/>
@@ -215,13 +396,29 @@
 
     <script>
       // Let the desk and cloud connection start behind the cover. Keep shared links direct.
-      if (!location.hash && !new URLSearchParams(location.search).has("mode")) {
-        document.body.classList.add("desk-opening");
+      if (document.body.classList.contains("desk-opening")) {
         requestAnimationFrame(() => {
-          setTimeout(() => document.body.classList.replace("desk-opening", "desk-opened"), 3000);
+          setTimeout(() => {
+            // A very slow desk must not reveal an unstyled page or trap the visitor.
+            const classes = document.body.classList;
+            const finish = () => classes.replace("desk-opening", "desk-opened");
+            if (!classes.contains("desk-loading")) return finish();
+            const observer = new MutationObserver(() => {
+              if (!classes.contains("desk-loading")) complete();
+            });
+            const timeout = setTimeout(complete, 5000);
+            function complete() {
+              clearTimeout(timeout);
+              observer.disconnect();
+              finish();
+            }
+            observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+          }, 3000);
         });
       }
     </script>
+
+    <link rel="stylesheet" href="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/home.bundle.css?v=e0081cc9bd9b" />
 
     <main>
 
@@ -378,11 +575,11 @@
               <div class="map-sheet">
                 <picture>
                 <source media="(max-width: 600px)"
-                  srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow02/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow02/media/optimized/chengdu-map-960.webp 960w"
+                  srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/media/optimized/chengdu-map-960.webp 960w"
                   sizes="calc(100vw - 60px)" />
                 <img
                   class="map-image" loading="lazy"
-                  src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow02/media/optimized/chengdu-map-1440.webp"
+                  src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/media/optimized/chengdu-map-1440.webp"
                   width="2400" height="2049" decoding="async"
                   alt="四川大学图书馆馆藏成都府图原图"
                 />
@@ -1127,7 +1324,7 @@
       <div class="walk-scene__layout">
         <div class="walk-map" id="walkMap">
           <div class="walk-map-sheet">
-            <img src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow02/media/optimized/chengdu-map-1440.webp" srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow02/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow02/media/optimized/chengdu-map-960.webp 960w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-swallow02/media/optimized/chengdu-map-1440.webp 1440w" sizes="(max-width: 600px) 300px, (max-width: 900px) 600px, 900px" alt="成都府古图路线底图" width="2400" height="2049" loading="lazy" decoding="async" />
+            <img src="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/media/optimized/chengdu-map-1440.webp" srcset="https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/media/optimized/chengdu-map-640.webp 640w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/media/optimized/chengdu-map-960.webp 960w, https://chengdufu-map-d4g459au02132689e-1459591635.tcloudbaseapp.com/site-assets/20261223-speed02/media/optimized/chengdu-map-1440.webp 1440w" sizes="(max-width: 600px) 300px, (max-width: 900px) 600px, 900px" alt="成都府古图路线底图" width="2400" height="2049" loading="lazy" decoding="async" />
             <svg class="walk-route-svg" id="walkRouteSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               <polyline id="walkRouteBase" points=""></polyline>
               <polyline id="walkRouteProgress" points=""></polyline>

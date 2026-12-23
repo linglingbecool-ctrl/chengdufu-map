@@ -33,7 +33,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || '/Users/lingling/.cach
       },
       getTempFileURL:async({fileList})=>{
         calls.files.push(...fileList);await photos;
-        return {fileList:fileList.map(fileID=>({fileID,tempFileURL:'https://preview.test/jiuyanqiao-current.jpg'}))};
+        return {fileList:fileList.map(fileID=>({fileID,tempFileURL:'https://6368-chengdufu-map-d4g459au02132689e-1459591635.tcb.qcloud.la/jiuyanqiao-current.jpg?id='+fileID}))};
       }
     })};
   });
@@ -71,7 +71,45 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || '/Users/lingling/.cach
   await page.evaluate(()=>releaseFeed());
   await page.locator('.album-card').first().waitFor();
   assert.equal(await page.evaluate(()=>calls.auth),2);
+  // Hold the main stylesheet while the inline cover paints.
+  let releaseStyle;
+  const style=new Promise(r=>releaseStyle=r);
+  await page.route('**/home.bundle.css*',async r=>{await style;await r.fallback()});
+  const navigation=start('');
+  await page.waitForURL('https://preview.test/index.html',{waitUntil:'commit'});
+  try {
+    await page.waitForFunction(()=>document.body?.classList.contains('desk-opening')&&performance.getEntriesByName('first-contentful-paint').length>0,null,{timeout:2200});
+    assert.equal(await page.locator('#top h1 svg').first().evaluate(el=>getComputedStyle(el).fill),'rgb(255, 243, 214)');
+  } finally { releaseStyle();await navigation }
+  const previews=[];
+  page.on('request',r=>{if(r.url().includes('imageMogr2/thumbnail/'))previews.push(r.url())});
+  await page.evaluate(()=>{connect(false);releaseFeed()});
+  await page.waitForFunction(()=>calls.files.length>=6);
+  assert.deepEqual(await page.evaluate(()=>calls.files),Array.from({length:6},(_,i)=>'cover'+i));
+  await page.evaluate(()=>releasePhotos());
+  await page.waitForFunction(()=>performance.getEntriesByType('resource').filter(e=>e.name.includes('imageMogr2/thumbnail/')).length>=6);
+  assert.equal(previews.length,6);
+  assert(previews.every(url=>url.includes('thumbnail/320x/')));
+  await tab('public');
+  await page.locator('.album-card img').nth(5).evaluate(img=>img.decode());
+  assert.equal(previews.filter(url=>/id=cover[0-5]&/.test(url)).length,6);
+  assert.equal(await page.evaluate(()=>calls.files.filter(id=>/^cover[0-5]$/.test(id)).length),6);
+  await start('?early');
+  await page.evaluate(()=>{connect(false);releaseFeed()});
+  await page.waitForFunction(()=>calls.files.length===6);
+  await tab('public');
+  await page.locator('.album-card').first().waitFor();
+  await page.evaluate(()=>releasePhotos());
+  await page.locator('.album-card img').nth(5).evaluate(img=>img.decode());
+  assert.equal(await page.evaluate(()=>calls.files.filter(id=>/^cover[0-5]$/.test(id)).length),6);
+  await start('?save');
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'connection',{value:{saveData:true}});
+    connect(false);releaseFeed();
+  });
+  await page.waitForFunction(()=>publicMemoriesLoaded&&window.tuhuiDesk);
+  assert.deepEqual(await page.evaluate(()=>calls.files),[]);
   assert.deepEqual(errors,[]);
-  console.log('PASS: cold tabs share login, isolated personal panel, lazy covers and liked photos, failed login retry');
+  console.log('PASS: early paint, six thumbnails, shared in-flight requests, data saver, cold tabs, lazy loading, failed login retry');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

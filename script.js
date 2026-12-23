@@ -4,7 +4,7 @@
 // 版本：2026-08-12-V3-零模型智能整理接入
 // ===============================================
 
-const APP_VERSION = "20261223-swallow02";
+const APP_VERSION = "20261223-speed02";
 // Resolve display assets beside the loaded script, including the static mirror.
 const STATIC_ASSET_BASE = new URL("./", document.currentScript?.src || location.href).href;
 
@@ -818,7 +818,7 @@ async function loadApprovedMemories() {
       const seenCursors = new Set();
       let cursor = "";
       do {
-        const result = normalizeFunctionResult(await cloudApp.callFunction({ name: "getPublicMemories", data: { limit: 100, cursor }, parse: true }));
+        const result = normalizeFunctionResult(await cloudApp.callFunction({ name: "getPublicMemories", data: { limit: 100, cursor, batchPages: true }, parse: true }));
         if (!result?.ok || !Array.isArray(result.memories)) throw new Error("公开记忆读取失败，请稍后重试。");
         const page = result.memories;
         page.forEach(memory => {
@@ -7739,6 +7739,7 @@ async function init() {
 
   try {
     const connection = ensureCloudConnection();
+    const publicFeed = connection.then(ready => ready && loadApprovedMemories());
     allPoints =
       await loadPoints();
 
@@ -7773,7 +7774,10 @@ async function init() {
     if (cloudReady) {
       // Personal notifications should not wait for all pages of the public feed.
       const mineOpen = document.querySelector("#myMemoryPanel")?.hidden === false;
-      await Promise.all([loadApprovedMemories(), mineOpen ? null : loadMyContributions()]);
+      await Promise.all([
+        publicFeed.then(loaded => { if (loaded) window.tuhuiDesk.warmAlbum(); }),
+        mineOpen ? null : loadMyContributions()
+      ]);
 
       /*
        * 再渲染一次：
