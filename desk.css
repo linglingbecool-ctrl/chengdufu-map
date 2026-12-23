@@ -82,14 +82,21 @@ body.desk-opening{overflow:hidden}
  font-size:min(9.85vw,20vh);
 }
 :is(.desk-opening,.rail-layout.desk-opened) #top h1{
- margin:0;letter-spacing:0;font:700 1em/1.05 "Xingkai SC","STXingkai","Kaiti SC","STKaiti","Songti SC",serif;
- text-shadow:0 4px .14em #06100ed9,0 0 .55em #0b2020;color:#fff3d6;white-space:nowrap;
+ display:flex;align-items:center;margin:0;letter-spacing:0;font-size:1em;line-height:1;color:transparent;
+ white-space:nowrap;text-shadow:none;
 }
 :is(.desk-opening,.rail-layout.desk-opened) #top h1 span{
- display:inline-block;transform-origin:center;
+ position:relative;width:1em;height:1.05em;flex:none;
+}
+:is(.desk-opening,.rail-layout.desk-opened) #top h1 svg{
+ position:absolute;inset:0;width:100%;height:100%;fill:#fff3d6;
+ filter:drop-shadow(0 .025em .065em #06100ed9);
 }
 :is(.desk-opening,.rail-layout.desk-opened) #top h1 .opening-dot{
- color:#ffd78d;font-size:.53em;vertical-align:.32em;margin-inline:.14em;
+ width:.238em;
+}
+:is(.desk-opening,.rail-layout.desk-opened) #top h1 .opening-dot::before{
+ content:"";position:absolute;inset:0;margin:auto;width:.09em;height:.09em;background:#ffd78d;border-radius:50%;
 }
 :is(.desk-opening,.rail-layout.desk-opened) .opening-seal{
  display:block;position:absolute;left:100%;bottom:8%;width:.28em;height:.28em;
@@ -107,10 +114,8 @@ body.desk-opening{overflow:hidden}
  }
  .opening-map::after{opacity:.56}
  :is(.desk-opening,.rail-layout.desk-opened) #top .hero-inner{font-size:min(24vw,12.3 * var(--unit-y))}
- :is(.desk-opening,.rail-layout.desk-opened) #top h1{
-   writing-mode:vertical-rl;text-orientation:upright;line-height:1;letter-spacing:.05em;
- }
- :is(.desk-opening,.rail-layout.desk-opened) #top h1 .opening-dot{vertical-align:baseline;margin-inline:0}
+ :is(.desk-opening,.rail-layout.desk-opened) #top h1{flex-direction:column}
+ :is(.desk-opening,.rail-layout.desk-opened) #top h1 .opening-dot{width:1em;height:.55em}
  :is(.desk-opening,.rail-layout.desk-opened) .opening-seal{left:auto;right:106%;bottom:0;width:.35em;height:.35em}
 }
 @media(prefers-reduced-motion:no-preference){

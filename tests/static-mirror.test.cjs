@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..'),points=JSON.parse(fs.readFileSync(path.j
 (async()=>{const b=await chromium.launch({channel:'chrome',headless:true});try{
  const p=await b.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:2}),errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- const url='https://tuhuichengdu.cn/?v=20261223-swallow01';
+ const url='https://tuhuichengdu.cn/?v=20261223-swallow02';
  if(process.env.MIRROR_PREVIEW==='1')await p.route(url,r=>r.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'index.html'),'utf8')}));
  await p.route('**/cloudbase.full.js*',r=>r.fulfill({contentType:'text/javascript',body:"window.cloudbase={init:()=>({auth:{getSession:async()=>({error:new Error('read-only mirror check')})}})};"}));
  await p.goto(url,{waitUntil:'domcontentloaded'});await p.locator('[data-pick-map]').click();await p.locator('.map-image').evaluate(e=>e.decode());
