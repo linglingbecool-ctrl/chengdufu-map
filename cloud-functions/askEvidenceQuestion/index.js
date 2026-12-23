@@ -48,6 +48,7 @@ const SYSTEM_PROMPT = `你是“舆上·成都”馆藏证据参考咨询助手�
 8. 第一句回答所问的对象和事件。问人先说谁，问时间先说对应事件和年代，问关系先说明联系和区别。区分始建、修缮、改名、拆除及不同对象的年份。比较问题须覆盖双方，复合问题要逐项回应，不能用泛泛的地点简介填空。同一事件记年不同须分别归于各书。
 9. 若问题所指事实没有记载，明确哪一项尚无法确认。不能用另一件事的年代或相邻地点的故事替代。每个结论都应能从你列出的依据中直接核对。
 10. point-guide 是站内历史导读，只作为整理资料，不称作古籍原文。核对人名、年代和数量时优先依据直接记载，不能把传说写成史实。
+11. 单问年代、人物、数量、位置或得名原因时，用一两句说清，省去后续沿革。注意“在某地修建”和“原名某地”含义不同，只有材料明说曾用名才可说“原名”。史料有分歧时分别交代，不能强行合并。
 
 【证据是否充分】
 - 若传入片段足以回答，decision 必须为 supported。
@@ -221,7 +222,7 @@ async function loadCorpus() {
     if (page.length < size) break;
   }
   const revision = crypto.createHash("sha256")
-    .update("ocr-retrieval-v8|").update(JSON.stringify(guides)).update(JSON.stringify(records.map(r => [r._id || r.fragment_id, r.source_sha256, r.normalized_summary, r.excerpt, r.citation, r.verification_status])))
+    .update("ocr-retrieval-v9|").update(JSON.stringify(guides)).update(JSON.stringify(records.map(r => [r._id || r.fragment_id, r.source_sha256, r.normalized_summary, r.excerpt, r.citation, r.verification_status])))
     .digest("hex").slice(0, 24);
   corpusCache = {records, revision, loadedAt: Date.now()};
   return corpusCache;
@@ -299,6 +300,16 @@ async function retrieveEvidence(question, requestedPointId) {
       evidenceText:g.text, summary:g.text, sourceType:"point-guide", grade:"项目导读",hasExcerpt:false
     })));
     evidence.length = Math.min(6,evidence.length);
+    // 只摘取导读首句里明确的得名原因。别名、多种说法、指定书目和复合问法仍交给完整检索。
+    if (local.length === 1 && points.length === 1) {
+      const {name,text} = local[0];
+      const ask = normalizeQuestion(question).replace(/^(?:请问一下|请问|想知道)?(?:成都的?)?/,"").replace(/[呢吗呀啊]$/,"");
+      const reason = text.split("。")[0].match(/，(因[^，；。]{2,32}得名)(?:，|$)/)?.[1];
+      const single = ask.includes(name) && /^(?:为什么叫|为啥叫|因何得名|如何得名的?|怎么得名的?|(?:的?(?:名字|名称|地名))?(?:的?由来|是?怎么来的?))$/.test(ask.replaceAll(name,""));
+      if (single && reason && text.startsWith(name) && !/一说|相传|传说|另说|据说|或因/.test(text)) {
+        return {pointId,tokens,revision,reviewed:name+reason+"。",evidence:evidence.filter(e=>e.sourceType==="point-guide")};
+      }
+    }
   }
   return {pointId, tokens, evidence, revision, sourceScope: requestedBook.slice().sort().join("|")};
 }

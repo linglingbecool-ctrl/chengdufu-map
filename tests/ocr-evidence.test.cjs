@@ -38,6 +38,19 @@ function harness(records, cache = [], guides = [], answer) {
   const points=require('../points.json');
   const guides=require('../cloud-functions/askEvidenceQuestion/guides.json');
   assert.equal(guides.length,points.length);
+  const origins=harness([],[],guides);
+  for (const [question,expected] of [
+    ['九里堤为什么叫九里堤？','九里堤因堤长约九里而得名。'],
+    ['华西坝的名字是怎么来的？','华西坝因华西协合大学在此兴建校舍而得名。'],
+    ['为什么叫沙河铺？','沙河铺因沙河流经其地得名。']
+  ]) {
+    const reply=await origins.main({question});
+    assert.equal(reply.answer.split('\n')[1],expected);
+    assert.equal(reply.evidenceSources[0].sourceType,'point-guide');
+  }
+  for(const q of ['九里堤由谁修建，为什么叫九里堤？','《成都通览》里九里堤为什么叫九里堤？','五块石怎么得名的？'])
+    assert.equal((await origins.ctx.retrieveEvidence(q,'')).reviewed,undefined);
+  assert.equal(origins.getPayload(),undefined);
   const bells=[{fragment_id:'bell',point_id:'huaxiba',source_title:'《成都街巷志》',pdf_page_start:1,normalized_summary:'华西坝钟楼的大钟于1924年铸造。'}];
   const when={question:'华西坝钟楼是哪一年建好的？',pointId:'jiuyanqiao'};
   for(const answer of [null,
